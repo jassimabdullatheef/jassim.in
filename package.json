@@ -10,8 +10,8 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json --watch"
 	},
 	"devDependencies": {
-		"@sveltejs/adapter-auto": "^3.0.0",
-		"@sveltejs/kit": "^2.0.0",
+		"@sveltejs/adapter-vercel": "^6.3.5",
+		"@sveltejs/kit": "^2.70.4",
 		"@sveltejs/vite-plugin-svelte": "^3.0.0",
 		"sass": "^1.77.8",
 		"svelte": "^4.2.7",
@@ -21,6 +21,9 @@
 		"vite": "^5.0.3"
 	},
 	"type": "module",
+	"engines": {
+		"node": ">=22"
+	},
 	"dependencies": {
 		"@openai/agents": "^0.3.4",
 		"@openai/agents-extensions": "^0.3.4",
