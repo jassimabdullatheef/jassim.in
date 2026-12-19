@@ -1,0 +1,749 @@
+{
+  "keys": [
+    "C",
+    "C#",
+    "D",
+    "D#",
+    "E",
+    "F",
+    "F#",
+    "G",
+    "G#",
+    "A",
+    "A#",
+    "B"
+  ],
+  "scales": [
+    {
+      "name": "Ionian",
+      "alternateNames": [
+        "Major"
+      ],
+      "intervals": [
+        "W",
+        "W",
+        "H",
+        "W",
+        "W",
+        "W",
+        "H"
+      ],
+      "description": "Bright, happy, stable",
+      "family": "modes",
+      "quality": "major",
+      "degrees": "1 2 3 4 5 6 7",
+      "brightness": 6,
+      "modeDegree": 1,
+      "chord": "maj7",
+      "colorIdx": [
+        6
+      ],
+      "color": "The major 7th sits a half step under the root and pulls straight back to it. That pull is what makes Ionian sound resolved.",
+      "mood": [
+        "bright",
+        "happy",
+        "stable",
+        "resolved"
+      ],
+      "feel": "The sound of home. Ionian is the plain major scale: open, confident and settled, with every note leaning back toward the root. It reads as joyful, innocent or triumphant depending on tempo, and it is the reference every other mode is measured against.",
+      "usedIn": [
+        "pop",
+        "classical",
+        "folk",
+        "country",
+        "children's songs"
+      ],
+      "heardIn": [
+        "Let It Be — The Beatles",
+        "Twinkle Twinkle Little Star"
+      ],
+      "tip": "Learn this one cold in every key first. Every other mode here is easiest to hear as 'major with one or more notes changed'.",
+      "vibes": [
+        "bright",
+        "happy"
+      ]
+    },
+    {
+      "name": "Dorian",
+      "alternateNames": [],
+      "intervals": [
+        "W",
+        "H",
+        "W",
+        "W",
+        "W",
+        "H",
+        "W"
+      ],
+      "description": "Minor scale with raised 6th - minor but with a brighter quality",
+      "family": "modes",
+      "quality": "minor",
+      "degrees": "1 2 b3 4 5 6 b7",
+      "brightness": 4,
+      "modeDegree": 2,
+      "chord": "m7",
+      "colorIdx": [
+        5
+      ],
+      "color": "The natural 6th. Aeolian has a b6; raising it lifts the gloom and gives Dorian its hopeful edge.",
+      "mood": [
+        "cool",
+        "soulful",
+        "bittersweet",
+        "hopeful"
+      ],
+      "feel": "Minor, but with its chin up. Dorian keeps the minor 3rd so it is still serious and a little sad, yet the raised 6th lets light in. The result is smooth, groovy and reflective rather than tragic — melancholy that can still dance.",
+      "usedIn": [
+        "jazz",
+        "funk",
+        "soul",
+        "blues-rock",
+        "Celtic folk"
+      ],
+      "heardIn": [
+        "So What — Miles Davis",
+        "Scarborough Fair (traditional)",
+        "Oye Como Va — Santana"
+      ],
+      "tip": "Play it over a minor 7th chord and linger on the 6th. Then flatten that one note to hear it turn into Aeolian.",
+      "vibes": [
+        "jazzy",
+        "bluesy",
+        "relaxed",
+        "sad"
+      ]
+    },
+    {
+      "name": "Phrygian",
+      "alternateNames": [],
+      "intervals": [
+        "H",
+        "W",
+        "W",
+        "W",
+        "H",
+        "W",
+        "W"
+      ],
+      "description": "Minor scale with lowered 2nd - dark, exotic, Spanish",
+      "family": "modes",
+      "quality": "minor",
+      "degrees": "1 b2 b3 4 5 b6 b7",
+      "brightness": 2,
+      "modeDegree": 3,
+      "chord": "m7",
+      "colorIdx": [
+        1
+      ],
+      "color": "The b2, only a half step above the root. It leans on the tonic from above and gives the Spanish, flamenco flavour.",
+      "mood": [
+        "dark",
+        "exotic",
+        "tense",
+        "Spanish"
+      ],
+      "feel": "Heavy and dramatic. The half step right above the root makes Phrygian feel like it is pressing down on you — brooding, ancient and slightly menacing. Played fast it is fiery and flamenco; played slowly it is ominous and ritual.",
+      "usedIn": [
+        "flamenco",
+        "metal",
+        "film scores",
+        "Middle Eastern-influenced music"
+      ],
+      "heardIn": [
+        "White Rabbit — Jefferson Airplane",
+        "Wherever I May Roam — Metallica"
+      ],
+      "tip": "Rock between the root and the b2. That two-note move is the whole personality of the mode.",
+      "vibes": [
+        "dark",
+        "exotic",
+        "tense"
+      ]
+    },
+    {
+      "name": "Lydian",
+      "alternateNames": [],
+      "intervals": [
+        "W",
+        "W",
+        "W",
+        "H",
+        "W",
+        "W",
+        "H"
+      ],
+      "description": "Major scale with raised 4th - bright, dreamy, floating",
+      "family": "modes",
+      "quality": "major",
+      "degrees": "1 2 3 #4 5 6 7",
+      "brightness": 7,
+      "modeDegree": 4,
+      "chord": "maj7#11",
+      "colorIdx": [
+        3
+      ],
+      "color": "The #4. Raising the 4th removes the one note in major that wants to fall, so the scale seems to float.",
+      "mood": [
+        "dreamy",
+        "floating",
+        "wonder",
+        "magical"
+      ],
+      "feel": "Brighter than major. With the 4th raised there is no note pulling you back down, so Lydian hovers — weightless, curious and full of wonder. It is the sound of looking up: space, flight, childhood awe and wide-open film scores.",
+      "usedIn": [
+        "film scores",
+        "jazz",
+        "progressive rock",
+        "ambient"
+      ],
+      "heardIn": [
+        "Flying in a Blue Dream — Joe Satriani",
+        "The Simpsons theme — Danny Elfman"
+      ],
+      "tip": "Hold a major chord in the left hand and land on the #4 in the right. Let it ring instead of resolving it.",
+      "vibes": [
+        "bright",
+        "dreamy",
+        "jazzy"
+      ]
+    },
+    {
+      "name": "Mixolydian",
+      "alternateNames": [],
+      "intervals": [
+        "W",
+        "W",
+        "H",
+        "W",
+        "W",
+        "H",
+        "W"
+      ],
+      "description": "Major scale with lowered 7th - major but with a bluesy quality",
+      "family": "modes",
+      "quality": "major",
+      "degrees": "1 2 3 4 5 6 b7",
+      "brightness": 5,
+      "modeDegree": 5,
+      "chord": "7",
+      "colorIdx": [
+        6
+      ],
+      "color": "The b7. Lowering the 7th takes away the leading tone, so the scale stays major but stops sounding polished.",
+      "mood": [
+        "bluesy",
+        "earthy",
+        "confident",
+        "laid-back"
+      ],
+      "feel": "Major with the tie loosened. The flat 7th roughs up the brightness and adds swagger, so Mixolydian sounds upbeat but relaxed and a little gritty. It feels like a good-natured jam rather than a neat ending.",
+      "usedIn": [
+        "blues",
+        "rock",
+        "funk",
+        "country",
+        "Celtic folk"
+      ],
+      "heardIn": [
+        "Sweet Home Alabama — Lynyrd Skynyrd",
+        "Norwegian Wood — The Beatles",
+        "Sweet Child O' Mine — Guns N' Roses"
+      ],
+      "tip": "Play it over a dominant 7th chord. Compare the b7 with the major 7th of Ionian to hear the polish come off.",
+      "vibes": [
+        "bright",
+        "happy",
+        "bluesy",
+        "relaxed"
+      ]
+    },
+    {
+      "name": "Aeolian",
+      "alternateNames": [
+        "Natural Minor"
+      ],
+      "intervals": [
+        "W",
+        "H",
+        "W",
+        "W",
+        "H",
+        "W",
+        "W"
+      ],
+      "description": "Natural minor scale - sad, melancholic, dark",
+      "family": "modes",
+      "quality": "minor",
+      "degrees": "1 2 b3 4 5 b6 b7",
+      "brightness": 3,
+      "modeDegree": 6,
+      "chord": "m7",
+      "colorIdx": [
+        5
+      ],
+      "color": "The b6. It falls a half step onto the 5th, and that sighing drop is the classic sound of sadness.",
+      "mood": [
+        "sad",
+        "melancholic",
+        "serious",
+        "introspective"
+      ],
+      "feel": "The natural minor scale and the default sound of sorrow. Aeolian is heavy-hearted, longing and inward-looking. It is less sinister than Phrygian and less hopeful than Dorian, which makes it the straightforward choice for ballads, laments and dramatic rock.",
+      "usedIn": [
+        "rock",
+        "pop ballads",
+        "classical",
+        "metal",
+        "film scores"
+      ],
+      "heardIn": [
+        "Losing My Religion — R.E.M.",
+        "All Along the Watchtower — Bob Dylan"
+      ],
+      "tip": "Every Aeolian scale shares its notes with a major scale three half steps up. Practise the pair together.",
+      "vibes": [
+        "sad",
+        "dark"
+      ]
+    },
+    {
+      "name": "Locrian",
+      "alternateNames": [],
+      "intervals": [
+        "H",
+        "W",
+        "W",
+        "H",
+        "W",
+        "W",
+        "W"
+      ],
+      "description": "Diminished scale with lowered 2nd and 5th - unstable, tense, rarely used",
+      "family": "modes",
+      "quality": "diminished",
+      "degrees": "1 b2 b3 4 b5 b6 b7",
+      "brightness": 1,
+      "modeDegree": 7,
+      "chord": "m7b5",
+      "colorIdx": [
+        4,
+        1
+      ],
+      "color": "The b5. With the 5th lowered the home chord is diminished, so the root never feels like somewhere you can rest.",
+      "mood": [
+        "unstable",
+        "anxious",
+        "dissonant",
+        "unresolved"
+      ],
+      "feel": "The darkest mode and the only one without a stable home. Both the 2nd and the 5th are flattened, so everything sounds like it is about to tip over. It is tense, uneasy and restless, which is why it is used for brief moments of dread rather than whole songs.",
+      "usedIn": [
+        "metal",
+        "jazz (over m7b5 chords)",
+        "horror and suspense scores"
+      ],
+      "heardIn": [
+        "Army of Me — Björk"
+      ],
+      "tip": "Treat it as a colour for half-diminished chords. It is worth knowing in every key even though you will rarely stay in it.",
+      "vibes": [
+        "dark",
+        "tense"
+      ]
+    },
+    {
+      "name": "Harmonic Minor",
+      "alternateNames": [],
+      "intervals": [
+        "W",
+        "H",
+        "W",
+        "W",
+        "H",
+        "W+H",
+        "H"
+      ],
+      "description": "Minor scale with raised 7th",
+      "family": "minor",
+      "quality": "minor",
+      "degrees": "1 2 b3 4 5 b6 7",
+      "chord": "m(maj7)",
+      "colorIdx": [
+        6
+      ],
+      "color": "The raised 7th. It creates a leading tone into the root and a wide three-half-step gap above the b6.",
+      "mood": [
+        "dramatic",
+        "exotic",
+        "classical",
+        "mysterious"
+      ],
+      "feel": "Natural minor with a sharpened 7th. The wide gap between the b6 and the 7 sounds Eastern and theatrical, while the leading tone makes cadences feel urgent and final. Dark, elegant and a little dangerous.",
+      "usedIn": [
+        "classical",
+        "neoclassical metal",
+        "flamenco",
+        "tango",
+        "klezmer"
+      ],
+      "heardIn": [
+        "Baroque minor-key cadences (Bach)",
+        "neoclassical rock and metal solos"
+      ],
+      "tip": "Slow down across the b6 to 7 jump. It is the hardest fingering and the most characteristic sound.",
+      "vibes": [
+        "dark",
+        "sad",
+        "exotic",
+        "mysterious"
+      ]
+    },
+    {
+      "name": "Melodic Minor",
+      "alternateNames": [],
+      "intervals": [
+        "W",
+        "H",
+        "W",
+        "W",
+        "W",
+        "W",
+        "H"
+      ],
+      "description": "Minor scale with raised 6th and 7th ascending",
+      "family": "minor",
+      "quality": "minor",
+      "degrees": "1 2 b3 4 5 6 7",
+      "chord": "m6",
+      "colorIdx": [
+        5,
+        6
+      ],
+      "color": "The raised 6th and 7th. Only the minor 3rd separates this scale from major.",
+      "mood": [
+        "sophisticated",
+        "smooth",
+        "bittersweet",
+        "modern"
+      ],
+      "feel": "A minor scale with a major top half. It keeps the sadness of the minor 3rd but climbs smoothly to the root, so it sounds polished, urbane and ambiguous — the 'jazz minor'. Classically it is played this way going up and as natural minor coming down; here it is the ascending form.",
+      "usedIn": [
+        "jazz",
+        "fusion",
+        "classical",
+        "film scores"
+      ],
+      "heardIn": [
+        "modern jazz improvisation",
+        "classical minor-key melodies"
+      ],
+      "tip": "Play a major scale and lower only the 3rd. That is the entire scale.",
+      "vibes": [
+        "jazzy",
+        "sad",
+        "mysterious"
+      ]
+    },
+    {
+      "name": "Pentatonic Major",
+      "alternateNames": [],
+      "intervals": [
+        "W",
+        "W",
+        "W+H",
+        "W",
+        "W+H"
+      ],
+      "description": "Five-note major scale",
+      "family": "pentatonic",
+      "quality": "major",
+      "degrees": "1 2 3 5 6",
+      "chord": "6",
+      "colorIdx": [],
+      "color": "No half steps at all. The 4th and 7th of the major scale are left out, so no two notes clash.",
+      "mood": [
+        "open",
+        "simple",
+        "cheerful",
+        "folk-like"
+      ],
+      "feel": "Five notes that cannot sound wrong together. With the tense notes of the major scale removed, it is sunny, uncomplicated and singable. It suggests folk tunes, country guitar and wide-open landscapes.",
+      "usedIn": [
+        "folk",
+        "country",
+        "pop",
+        "gospel",
+        "traditional music worldwide"
+      ],
+      "heardIn": [
+        "My Girl — The Temptations",
+        "Amazing Grace"
+      ],
+      "tip": "Improvise freely with it over a major chord. It is the safest scale for a first solo.",
+      "vibes": [
+        "bright",
+        "happy",
+        "relaxed"
+      ]
+    },
+    {
+      "name": "Pentatonic Minor",
+      "alternateNames": [],
+      "intervals": [
+        "W+H",
+        "W",
+        "W",
+        "W+H",
+        "W"
+      ],
+      "description": "Five-note minor scale",
+      "family": "pentatonic",
+      "quality": "minor",
+      "degrees": "1 b3 4 5 b7",
+      "chord": "m7",
+      "colorIdx": [],
+      "color": "No half steps. It is natural minor without the 2nd and b6, which leaves only the strong notes.",
+      "mood": [
+        "bluesy",
+        "raw",
+        "strong",
+        "soulful"
+      ],
+      "feel": "The backbone of rock and blues soloing. Sparse, punchy and direct, it sounds tough and soulful rather than sorrowful. It also works over both minor and dominant chords, which is why guitarists reach for it first.",
+      "usedIn": [
+        "rock",
+        "blues",
+        "R&B",
+        "metal",
+        "pop"
+      ],
+      "heardIn": [
+        "Stairway to Heaven (solo) — Led Zeppelin",
+        "Back in Black — AC/DC"
+      ],
+      "tip": "Learn it alongside the major pentatonic three half steps up. They contain the same five notes.",
+      "vibes": [
+        "bluesy",
+        "sad"
+      ]
+    },
+    {
+      "name": "Blues",
+      "alternateNames": [],
+      "intervals": [
+        "W+H",
+        "W",
+        "H",
+        "H",
+        "W+H",
+        "W"
+      ],
+      "description": "Pentatonic minor with added blue note",
+      "family": "pentatonic",
+      "quality": "minor",
+      "degrees": "1 b3 4 b5 5 b7",
+      "chord": "7",
+      "colorIdx": [
+        3
+      ],
+      "color": "The b5 'blue note', squeezed between the 4th and 5th. It is a passing dissonance that wants to slide either way.",
+      "mood": [
+        "gritty",
+        "expressive",
+        "smoky",
+        "aching"
+      ],
+      "feel": "Minor pentatonic with one extra note that changes everything. The blue note adds a crying, bent quality, like a voice sliding between pitches. It sounds worn-in and human, full of tension that never completely settles.",
+      "usedIn": [
+        "blues",
+        "jazz",
+        "rock",
+        "soul",
+        "funk"
+      ],
+      "heardIn": [
+        "Sunshine of Your Love — Cream",
+        "twelve-bar blues solos"
+      ],
+      "tip": "Do not sit on the b5. Pass through it on the way to the 4th or the 5th.",
+      "vibes": [
+        "bluesy",
+        "sad",
+        "jazzy"
+      ]
+    },
+    {
+      "name": "Whole Tone",
+      "alternateNames": [],
+      "intervals": [
+        "W",
+        "W",
+        "W",
+        "W",
+        "W",
+        "W"
+      ],
+      "description": "All whole steps",
+      "family": "symmetric",
+      "quality": "augmented",
+      "degrees": "1 2 3 #4 #5 b7",
+      "chord": "7#5",
+      "colorIdx": [
+        3,
+        4
+      ],
+      "color": "Every step is a whole step. With no half steps there is no leading tone and no clear root.",
+      "mood": [
+        "dreamlike",
+        "hazy",
+        "weightless",
+        "unsettled"
+      ],
+      "feel": "Six evenly spaced notes and no sense of gravity. Because every note is the same distance from the next, nothing pulls toward home. It sounds blurred and suspended — dream sequences, underwater scenes and impressionist haze.",
+      "usedIn": [
+        "impressionist classical",
+        "jazz",
+        "film and TV dream sequences"
+      ],
+      "heardIn": [
+        "Voiles — Claude Debussy",
+        "You Are the Sunshine of My Life (intro) — Stevie Wonder"
+      ],
+      "tip": "There are only two different whole tone scales. Learn C and C# and you know all twelve.",
+      "vibes": [
+        "dreamy",
+        "mysterious",
+        "tense"
+      ]
+    },
+    {
+      "name": "Diminished",
+      "alternateNames": [],
+      "intervals": [
+        "W",
+        "H",
+        "W",
+        "H",
+        "W",
+        "H",
+        "W",
+        "H"
+      ],
+      "description": "Alternating whole and half steps",
+      "family": "symmetric",
+      "quality": "diminished",
+      "degrees": "1 2 b3 4 b5 b6 6 7",
+      "chord": "dim7",
+      "colorIdx": [],
+      "color": "Whole and half steps strictly alternating. The pattern repeats every three half steps.",
+      "mood": [
+        "tense",
+        "suspenseful",
+        "angular",
+        "restless"
+      ],
+      "feel": "Eight notes in a pattern that keeps turning back on itself. It is spiky and nervous, with constant tension and no relief — the sound of suspense, silent-film villains and jazz lines that wind through a chord before resolving.",
+      "usedIn": [
+        "jazz",
+        "classical",
+        "film suspense",
+        "fusion"
+      ],
+      "heardIn": [
+        "jazz lines over diminished 7th chords",
+        "silent-film and horror tension cues"
+      ],
+      "tip": "There are only three different diminished scales. The same fingering pattern repeats every minor third.",
+      "vibes": [
+        "tense",
+        "dark",
+        "mysterious",
+        "jazzy"
+      ]
+    },
+    {
+      "name": "Chromatic",
+      "alternateNames": [],
+      "intervals": [
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H",
+        "H"
+      ],
+      "description": "All 12 semitones",
+      "family": "symmetric",
+      "quality": "none",
+      "degrees": "1 b2 2 b3 3 4 b5 5 b6 6 b7 7",
+      "chord": "any",
+      "colorIdx": [],
+      "color": "All twelve notes, each a half step apart. It has no key and no mode.",
+      "mood": [
+        "neutral",
+        "busy",
+        "slippery",
+        "restless"
+      ],
+      "feel": "Every note there is. On its own the chromatic scale has no mood because it has no centre; it sounds like motion — buzzing, sliding and hurrying. In real music it supplies the passing notes that connect the notes of other scales.",
+      "usedIn": [
+        "technique practice",
+        "jazz passing tones",
+        "classical runs"
+      ],
+      "heardIn": [
+        "Flight of the Bumblebee — Rimsky-Korsakov"
+      ],
+      "tip": "Use it as a finger warm-up, and to find the notes between the notes of whatever scale you are learning.",
+      "vibes": [
+        "tense"
+      ]
+    }
+  ],
+  "intervalTypes": {
+    "H": "Half step (semitone)",
+    "W": "Whole step (tone)",
+    "W+H": "Minor third (3 semitones)"
+  },
+  "families": [
+    {
+      "id": "modes",
+      "name": "modes",
+      "description": "The seven modes of the major scale"
+    },
+    {
+      "id": "minor",
+      "name": "minor",
+      "description": "Altered minor scales"
+    },
+    {
+      "id": "pentatonic",
+      "name": "pentatonic",
+      "description": "Five-note scales and the blues scale"
+    },
+    {
+      "id": "symmetric",
+      "name": "symmetric",
+      "description": "Scales built from a repeating pattern"
+    }
+  ],
+  "vibes": [
+    "bright",
+    "happy",
+    "relaxed",
+    "dreamy",
+    "bluesy",
+    "jazzy",
+    "sad",
+    "dark",
+    "mysterious",
+    "exotic",
+    "tense"
+  ]
+}

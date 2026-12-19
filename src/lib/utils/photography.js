@@ -57,7 +57,7 @@ const ALBUM_LABELS = {
 };
 
 const imageModules = import.meta.glob(
-  "/src/routes/\\(site\\)/photography/images/*.{jpg,jpeg,png,gif}",
+  "/src/lib/content/photography/*.{jpg,jpeg,png,gif}",
   { eager: true }
 );
 
