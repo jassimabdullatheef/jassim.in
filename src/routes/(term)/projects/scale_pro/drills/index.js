@@ -18,6 +18,7 @@
 import basicExercises from './basic-exercises.json';
 import chordProgressions from './chord-progressions.json';
 import arpeggios from './arpeggios.json';
+import songs from './songs.js';
 
 // Note names for display
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -477,9 +478,187 @@ export const drills = {
   arpeggios
 };
 
+// ── Songs ──────────────────────────────────────────────────────────────
+
+const LETTER_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+/** "F#4" → MIDI number */
+function nameToMidi(name) {
+  const m = /^([A-G])([#b]?)(-?\d)$/.exec(name);
+  if (!m) return 60;
+  const acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0;
+  return (Number(m[3]) + 1) * 12 + LETTER_PC[m[1]] + acc;
+}
+
+/**
+ * Semitones to move a song so its tonic lands on the selected key, taking
+ * the shorter way round so the register stays close to the original.
+ */
+export function songShift(song, key) {
+  let shift = (getNoteIndex(key) - getNoteIndex(song.tonic) + 12) % 12;
+  if (shift > 6) shift -= 12;
+  return shift;
+}
+
+/**
+ * Parse one hand of a song into timed events, transposed to `key`.
+ * `start` and `units` are in sixteenth notes.
+ * @returns {Array<{ start: number, units: number, rest: boolean, notes: Array<{ name: string, octave: number, midi: number }> }>}
+ */
+function parseSongHand(source, shift) {
+  let start = 0;
+  return source
+    .split(/\s+/)
+    .filter((t) => t && t !== '|')
+    .map((token) => {
+      const [what, len] = token.split(':');
+      const units = Number(len) || 1;
+      const notes = what === 'r' ? [] : what.split('+').map((n) => {
+        const midi = nameToMidi(n) + shift;
+        // A flat keeps its spelling while the song is in its own key; once
+        // transposed, black keys are all written as sharps.
+        const flat = shift === 0 && n.includes('b');
+        return {
+          name: NOTE_NAMES[midi % 12],
+          label: flat ? NOTE_NAMES_FLAT[midi % 12] : NOTE_NAMES[midi % 12],
+          flat,
+          octave: Math.floor(midi / 12) - 1,
+          midi,
+        };
+      });
+      const event = { start, units, rest: notes.length === 0, notes };
+      start += units;
+      return event;
+    });
+}
+
+/** Both hands of a song as timed events, transposed to `key`. */
+export function getSongHands(song, key) {
+  const shift = songShift(song, key);
+  return {
+    rightHand: parseSongHand(song.rh, shift),
+    leftHand: parseSongHand(song.lh, shift),
+  };
+}
+
+/**
+ * When each note of a drill falls, in metronome beats, for both hands.
+ * `rh`/`lh` are indexes into that hand's notes (and rests) as drawn in the
+ * score; a step leaves one out when that hand has nothing new at that moment.
+ * @returns {{ steps: Array<{ t: number, rh?: number, lh?: number }>, totalBeats: number }}
+ */
+export function getDrillTimeline(drill, key, scaleIntervals, options = {}) {
+  if (drill.type === 'song') {
+    const { rightHand, leftHand } = getSongHands(drill, key);
+    const beat = drill.beat || 4;
+    /** @type {Map<number, { t: number, rh?: number, lh?: number }>} */
+    const byStart = new Map();
+    const add = (events, hand) => events.forEach((e, i) => {
+      const step = byStart.get(e.start) ?? { t: e.start / beat };
+      step[hand] = i;
+      byStart.set(e.start, step);
+    });
+    add(rightHand, 'rh');
+    add(leftHand, 'lh');
+    const last = rightHand[rightHand.length - 1];
+    return {
+      steps: [...byStart.values()].sort((a, b) => a.t - b.t),
+      totalBeats: last ? (last.start + last.units) / beat : 0,
+    };
+  }
+  const { rightHand } = getDrillNotesForBothHands(drill, key, scaleIntervals, options);
+  const duration = drill.duration || (drill.type === 'chord-progression' ? 4 : 8);
+  const perBeat = duration / 4;
+  return {
+    steps: rightHand.map((_, i) => ({ t: i / perBeat, rh: i, lh: i })),
+    totalBeats: rightHand.length / perBeat,
+  };
+}
+
+/**
+ * A song as ABC notation. Written without a key signature: every accidental
+ * is spelled out (and cancelled) bar by bar, so any transposition is correct.
+ */
+export function songToAbc(song, key, options = {}) {
+  const { noteNames = true } = options;
+  const { rightHand, leftHand } = getSongHands(song, key);
+  const [num, den] = song.meter.split('/').map(Number);
+  const barUnits = (num * 16) / den;
+  const pickup = song.pickup || 0;
+  // Beam by the beat; in x/8 metres that is three eighths, however the
+  // metronome is counting.
+  const beam = den === 8 ? 6 : song.beat || 4;
+  const LETTERS = ['C', 'C', 'D', 'D', 'E', 'F', 'F', 'G', 'G', 'A', 'A', 'B'];
+  const FLAT_LETTERS = ['C', 'D', 'D', 'E', 'E', 'F', 'G', 'G', 'A', 'A', 'B', 'B'];
+  const BLACK = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0];
+
+  const voice = (events) => {
+    let out = '';
+    // Accidentals in force in the current bar, per letter and octave.
+    let inForce = new Map();
+    const pitch = ({ midi, flat }) => {
+      const pc = midi % 12;
+      const octave = Math.floor(midi / 12) - 1;
+      const letter = flat ? FLAT_LETTERS[pc] : LETTERS[pc];
+      const slot = letter + octave;
+      // 1 = sharp, -1 = flat, 0 = natural
+      const want = BLACK[pc] ? (flat ? -1 : 1) : 0;
+      const have = inForce.get(slot) ?? 0;
+      let acc = '';
+      if (want !== have) {
+        acc = want === 1 ? '^' : want === -1 ? '_' : '=';
+        inForce.set(slot, want);
+      }
+      let name = letter;
+      if (octave >= 4) name = name.toLowerCase() + "'".repeat(octave - 4);
+      else name += ','.repeat(3 - octave);
+      return acc + name;
+    };
+    events.forEach((e, i) => {
+      const len = e.units === 1 ? '' : String(e.units);
+      if (e.rest) {
+        out += 'z' + len;
+      } else {
+        const label = noteNames ? `"_${e.notes.map((n) => n.label).join(' ')}"` : '';
+        const body = e.notes.map((n) => pitch(n)).join('');
+        out += label + (e.notes.length > 1 ? `[${body}]` : body) + len;
+      }
+      const end = e.start + e.units;
+      if (i === events.length - 1) return;
+      const sinceBar = pickup ? end - pickup : end;
+      if (sinceBar >= 0 && sinceBar % barUnits === 0) {
+        out += ' | ';
+        inForce = new Map();
+      } else if (end % beam === 0) {
+        out += ' ';
+      }
+    });
+    return out + ' |]';
+  };
+
+  return [
+    'X:1',
+    `T:${song.name}`,
+    '%%annotationfont Courier 9',
+    `M:${song.meter}`,
+    'L:1/16',
+    '%%staves {RH LH}',
+    'V:RH clef=treble name="R.H."',
+    'V:LH clef=bass name="L.H."',
+    'K:C',
+    `[V:RH] ${voice(rightHand)}`,
+    `[V:LH] ${voice(leftHand)}`,
+  ].join('\n');
+}
+
 // Get drills by category
 export function getDrillsByCategory(category) {
-  const allDrills = [...basicExercises, ...chordProgressions, ...arpeggios];
+  const allDrills = [
+    ...basicExercises,
+    ...chordProgressions,
+    ...arpeggios,
+    ...songs.map((s) => ({ ...s, category: 'songs', type: 'song' })),
+  ];
   if (category) {
     return allDrills.filter(d => d.category === category);
   }
@@ -491,6 +670,7 @@ export const categories = [
   { id: 'basic-exercises', name: 'Basic Exercises', description: 'Finger independence and strength (Hanon, etc.)' },
   { id: 'chord-progressions', name: 'Chord Progressions', description: 'Common chord progressions in all keys' },
   { id: 'arpeggios', name: 'Arpeggios', description: 'Broken chord patterns and arpeggio exercises' },
+  { id: 'songs', name: 'Songs', description: 'Well-known public-domain pieces in beginner and intermediate arrangements' },
 ];
 
 export { NOTE_NAMES, NOTE_NAMES_FLAT, FLAT_KEYS };
@@ -559,8 +739,10 @@ export function chordProgressionToAbc(drill, key, scaleIntervals, options = {}) 
   const { 
     octave = 4, 
     showFullExercise = false,
-    barsToShow = 4 
+    barsToShow = 4,
+    noteNames = true
   } = options;
+  const label = (midis) => noteNames ? noteLabel(midis, useFlats) : '';
   
   const useFlats = FLAT_KEYS.includes(key);
   // Chord progressions use chromatic transposition, not scale intervals
@@ -574,6 +756,7 @@ export function chordProgressionToAbc(drill, key, scaleIntervals, options = {}) 
   const abcKey = useFlats ? key.replace('#', '') : key.replace('b', '');
   let abc = `X:1\n`;
   abc += `T:${drill.name}\n`;
+  abc += `%%annotationfont Courier 9\n`;
   abc += `M:4/4\n`;
   abc += `L:1/4\n`;
   abc += `%%staves {RH LH}\n`;
@@ -585,12 +768,10 @@ export function chordProgressionToAbc(drill, key, scaleIntervals, options = {}) 
   abc += `[V:RH] `;
   chordEvents.forEach((event, i) => {
     // Build chord notation [CEG] using chromatic semitone offsets
-    const notes = event.voicing.map(semitoneOffset => {
-      // Chromatic transposition: just add root key offset to semitone offset
-      const midi = (octave + 1) * 12 + rootIndex + semitoneOffset;
-      return midiToAbcInternal(midi, useFlats);
-    });
-    abc += `[${notes.join('')}]${durationAbc}`;
+    const midis = event.voicing.map(semitoneOffset => (octave + 1) * 12 + rootIndex + semitoneOffset);
+    // Chromatic transposition: just add root key offset to semitone offset
+    const notes = midis.map(midi => midiToAbcInternal(midi, useFlats));
+    abc += `${label(midis)}[${notes.join('')}]${durationAbc}`;
     
     // Add bar line every 4 beats in 4/4 time (1 chord per bar for quarter notes)
     const chordsPerBar = 4 / duration * 4; // duration 4 = 1 chord per bar, duration 2 = 0.5 chords per bar, etc.
@@ -609,13 +790,11 @@ export function chordProgressionToAbc(drill, key, scaleIntervals, options = {}) 
     // Build bass note(s) using chromatic semitone offsets
     if (event.bass.length === 1) {
       const midi = (lhOctave + 1) * 12 + rootIndex + event.bass[0];
-      abc += midiToAbcInternal(midi, useFlats) + durationAbc;
+      abc += label([midi]) + midiToAbcInternal(midi, useFlats) + durationAbc;
     } else {
-      const notes = event.bass.map(semitoneOffset => {
-        const midi = (lhOctave + 1) * 12 + rootIndex + semitoneOffset;
-        return midiToAbcInternal(midi, useFlats);
-      });
-      abc += `[${notes.join('')}]${durationAbc}`;
+      const midis = event.bass.map(semitoneOffset => (lhOctave + 1) * 12 + rootIndex + semitoneOffset);
+      const notes = midis.map(midi => midiToAbcInternal(midi, useFlats));
+      abc += `${label(midis)}[${notes.join('')}]${durationAbc}`;
     }
     
     const chordsPerBar = 4 / duration * 4;
@@ -665,6 +844,16 @@ function midiToAbcInternal(midi, useFlats = false) {
 }
 
 /**
+ * ABC annotation placing the note name(s) under a note, e.g. "_C" or "_CEG".
+ * @param {number[]} midis
+ * @param {boolean} useFlats
+ */
+function noteLabel(midis, useFlats = false) {
+  const names = useFlats ? NOTE_NAMES_FLAT : NOTE_NAMES;
+  return `"_${midis.map((m) => names[m % 12]).join(midis.length > 1 ? ' ' : '')}"`;
+}
+
+/**
  * Internal helper - Convert duration value to ABC notation
  * @param {number} duration - 1=whole, 2=half, 4=quarter, 8=eighth, 16=sixteenth
  * @returns {string}
@@ -690,6 +879,9 @@ function durationToAbcInternal(duration) {
  * @returns {string} - ABC notation string
  */
 export function drillToAbc(drill, key, scaleIntervals, options = {}) {
+  if (drill.type === 'song') {
+    return songToAbc(drill, key, options);
+  }
   // Delegate to specialized function for chord progressions
   if (drill.type === 'chord-progression') {
     return chordProgressionToAbc(drill, key, scaleIntervals, options);
@@ -697,11 +889,13 @@ export function drillToAbc(drill, key, scaleIntervals, options = {}) {
   const { 
     octave = 4, 
     showFullExercise = false,
-    barsToShow = 4 
+    barsToShow = 4,
+    noteNames = true
   } = options;
   
   const useFlats = FLAT_KEYS.includes(key);
   const scaleOffsets = buildScaleOffsets(scaleIntervals);
+  const label = (midi) => noteNames ? noteLabel([midi], useFlats) : '';
   
   // Get the pattern or expanded notes
   let degrees;
@@ -736,6 +930,7 @@ export function drillToAbc(drill, key, scaleIntervals, options = {}) {
   const abcKey = useFlats ? key.replace('#', '') : key.replace('b', '');
   let abc = `X:1\n`;
   abc += `T:${drill.name}\n`;
+  abc += `%%annotationfont Courier 9\n`;
   abc += `M:2/4\n`;
   abc += `L:1/8\n`;
   abc += `%%staves {RH LH}\n`;
@@ -754,7 +949,7 @@ export function drillToAbc(drill, key, scaleIntervals, options = {}) {
     const midi = (octave + 1) * 12 + getNoteIndex(key) + semitones;
     const abcNote = midiToAbc(midi, useFlats);
     
-    abc += abcNote + durationAbc;
+    abc += label(midi) + abcNote + durationAbc;
     noteCount++;
     
     // Add bar line every patternLength notes (8 for Hanon = one bar in 2/4)
@@ -777,7 +972,7 @@ export function drillToAbc(drill, key, scaleIntervals, options = {}) {
     const midi = (leftOctave + 1) * 12 + getNoteIndex(key) + semitones;
     const abcNote = midiToAbc(midi, useFlats);
     
-    abc += abcNote + durationAbc;
+    abc += label(midi) + abcNote + durationAbc;
     noteCount++;
     
     if (noteCount % patternLength === 0 && i < degrees.length - 1) {

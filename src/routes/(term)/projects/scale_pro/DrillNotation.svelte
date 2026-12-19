@@ -1,11 +1,7 @@
 <script>
   import { onMount, onDestroy, createEventDispatcher } from "svelte";
-  import { getDrillsByCategory, drillToAbc, patternToAbc, formatNoteNames, getDrillPattern, getDrillNotesForBothHands, categories } from "./drills";
+  import { getDrillsByCategory, drillToAbc, patternToAbc, formatNoteNames, getDrillPattern, getDrillNotesForBothHands, getDrillTimeline, getSongHands, songShift, categories } from "./drills";
   import { pianoSampler } from "./PianoSampler.js";
-  import Button from "$lib/components/Button.svelte";
-  import PlayIcon from "$lib/icons/play.svelte";
-  import StopIcon from "$lib/icons/stop.svelte";
-  import MusicIcon from "$lib/icons/music.svelte";
   
   const dispatch = createEventDispatcher();
   
@@ -54,13 +50,39 @@
       selectedDrill = drills[0];
     }
   }
+  $: practiceOn = isPracticing || isCountdown;
   $: categoryInfo = categories.find((c) => c.id === selectedCategory);
+  $: isSong = selectedDrill?.type === "song";
+  // Songs are grouped by level in the drill menu.
+  $: drillGroups = drills.some((d) => d.level)
+    ? ["beginner", "intermediate"].map((level) => ({
+        level,
+        drills: drills.filter((d) => d.level === level),
+      }))
+    : null;
+  $: songTranspose =
+    isSong && selectedKey ? songShift(selectedDrill, selectedKey) : 0;
+  // Which note value the song's tempo counts.
+  $: songBeatName = isSong
+    ? ({ 2: "eighth note", 4: "quarter note", 6: "dotted quarter" })[
+        selectedDrill.beat
+      ] ?? "beat"
+    : "";
+
+  // Tell the page when the drill changes, so the metronome can follow a
+  // song's own tempo and time signature.
+  let announcedDrill = "";
+  $: if (selectedDrill && selectedDrill.id !== announcedDrill) {
+    announcedDrill = selectedDrill.id;
+    dispatch("drill-change", { drill: selectedDrill });
+  }
   /** @type {HTMLDivElement} */
   let notationContainer;
   /** @type {any} */
   let abcjs = null;
-  let showFullExercise = false;
-  let barsToShow = 4;
+  // Drills are always shown and played in full.
+  const showFullExercise = true;
+  const barsToShow = 4;
   
   // Playback state
   let isPlaying = false;
@@ -69,6 +91,125 @@
   let playbackTimeoutId = null;
   let samplerLoaded = false;
   let currentBeat = 0; // Track current beat for metronome (0-indexed within bar)
+
+  // ── Active note ──────────────────────────────────────────────────────
+  // Index of the note sounding now (Listen) or due now (Practice); -1 = none.
+  let activeIndex = -1;
+  // The left hand's own position; songs give each hand its own rhythm.
+  let activeLeft = -1;
+  /** Note elements of the rendered score, one list per hand, in time order.
+   * @type {SVGGraphicsElement[][]} */
+  let noteEls = [];
+  /** @type {SVGRectElement | null} */
+  let cursorEl = null;
+
+  function collectNoteEls() {
+    cursorEl = null;
+    noteEls = notationContainer
+      ? [0, 1].map((v) =>
+          /** @type {SVGGraphicsElement[]} */ (
+            Array.from(
+              notationContainer.querySelectorAll(
+                `.abcjs-note.abcjs-v${v}, .abcjs-rest.abcjs-v${v}`,
+              ),
+            )
+          ),
+        )
+      : [];
+  }
+
+  /** Mark the active note in both hands and move the cursor band onto it. */
+  function showActive(/** @type {number} */ index, /** @type {number} */ left) {
+    if (!notationContainer) return;
+    notationContainer
+      .querySelectorAll(".active-note")
+      .forEach((el) => el.classList.remove("active-note"));
+    const els =
+      index < 0
+        ? []
+        : [noteEls[0]?.[index], noteEls[1]?.[left]].filter(Boolean);
+    if (!els.length) {
+      cursorEl?.remove();
+      cursorEl = null;
+      return;
+    }
+    els.forEach((el) => el.classList.add("active-note"));
+    const svg = els[0].ownerSVGElement;
+    if (!svg) return;
+    const boxes = els.map((el) => el.getBBox());
+    // The band sits on the right-hand note and spans both staves; a left-hand
+    // note still being held from earlier does not stretch it sideways.
+    const x = boxes[0].x - 4;
+    const right = boxes[0].x + boxes[0].width + 4;
+    const y = Math.min(...boxes.map((b) => b.y)) - 6;
+    const bottom = Math.max(...boxes.map((b) => b.y + b.height)) + 6;
+    if (!cursorEl || cursorEl.ownerSVGElement !== svg) {
+      cursorEl = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      cursorEl.setAttribute("class", "note-cursor");
+      cursorEl.setAttribute("rx", "3");
+      svg.insertBefore(cursorEl, svg.firstChild);
+    }
+    cursorEl.setAttribute("x", String(x));
+    cursorEl.setAttribute("y", String(y));
+    cursorEl.setAttribute("width", String(right - x));
+    cursorEl.setAttribute("height", String(bottom - y));
+  }
+  $: showActive(activeIndex, activeLeft);
+
+  /** @param {number} rh @param {number} [lh] */
+  function setActive(rh, lh = rh) {
+    activeIndex = rh;
+    activeLeft = lh;
+  }
+
+  function currentTimeline() {
+    if (!selectedDrill || !selectedKey || !selectedScale)
+      return { steps: [], totalBeats: 0 };
+    return getDrillTimeline(selectedDrill, selectedKey, selectedScale.intervals, {
+      octave: 4,
+      barsToShow: showFullExercise ? undefined : barsToShow,
+    });
+  }
+
+  // Practice: the metronome reports each beat; step through the notes that
+  // fall inside it so the cursor keeps time with the click.
+  let practiceBeats = 0;
+  /** @type {ReturnType<typeof setTimeout>[]} */
+  let practiceTimers = [];
+
+  function clearPractice() {
+    practiceTimers.forEach(clearTimeout);
+    practiceTimers = [];
+  }
+
+  /** Called on every metronome beat while practising.
+   * @param {{ bpm: number, first: boolean }} beat */
+  export function practiceBeat(beat) {
+    clearPractice();
+    if (isPlaying) return; // Listen has the cursor
+    const { steps, totalBeats } = currentTimeline();
+    const beats = Math.max(1, Math.ceil(totalBeats));
+    if (!steps.length) return;
+    if (beat.first) practiceBeats = 0;
+    const k = practiceBeats % beats;
+    if (k === 0) setActive(-1);
+    const beatMs = 60000 / beat.bpm;
+    // Every note that starts inside this beat, at its place in the beat.
+    for (const step of steps) {
+      if (step.t < k || step.t >= k + 1) continue;
+      const go = () => setActive(step.rh ?? activeIndex, step.lh ?? activeLeft);
+      if (step.t === k) go();
+      else practiceTimers.push(setTimeout(go, (step.t - k) * beatMs));
+    }
+    practiceBeats++;
+  }
+
+  // Practice stopped: put the cursor away.
+  $: if (!isPracticing) {
+    clearPractice();
+    practiceBeats = 0;
+    if (!isPlaying) setActive(-1);
+  }
   
   onMount(async () => {
     // Dynamically import abcjs (it's a browser-only library)
@@ -91,6 +232,7 @@
   
   onDestroy(() => {
     stopPlayback();
+    clearPractice();
   });
   
   /**
@@ -184,8 +326,42 @@
   /**
    * Start playing the drill
    */
+  /** @type {ReturnType<typeof setTimeout>[]} */
+  let songTimers = [];
+
+  // Songs: each hand has its own rhythm, so play from the timeline rather
+  // than stepping both hands together.
+  function playSong() {
+    const { rightHand, leftHand } = getSongHands(selectedDrill, selectedKey);
+    const { steps, totalBeats } = currentTimeline();
+    const beatMs = 60000 / playbackBpm;
+    const unitMs = beatMs / (selectedDrill.beat || 4);
+    isPlaying = true;
+    setActive(-1);
+    for (const step of steps) {
+      songTimers.push(
+        setTimeout(() => {
+          setActive(step.rh ?? activeIndex, step.lh ?? activeLeft);
+          for (const e of [rightHand[step.rh ?? -1], leftHand[step.lh ?? -1]]) {
+            if (!e || e.rest) continue;
+            pianoSampler.playChord(
+              e.notes.map((n) => ({ note: n.name, octave: n.octave })),
+              0.7,
+              ((e.units * unitMs) / 1000) * 0.95,
+            );
+          }
+        }, step.t * beatMs),
+      );
+    }
+    songTimers.push(setTimeout(stopPlayback, totalBeats * beatMs + 150));
+  }
+
   function startPlayback() {
     if (!samplerLoaded || isPlaying) return;
+    if (selectedDrill?.type === "song") {
+      playSong();
+      return;
+    }
     
     const { rightHand, leftHand } = getPlaybackNotes();
     if (rightHand.length === 0) return;
@@ -213,6 +389,7 @@
     
     const rhNote = rightHand[currentNoteIndex];
     const lhNote = leftHand[currentNoteIndex];
+    setActive(currentNoteIndex);
     const duration = rhNote.duration || selectedDrill.duration || 8;
     const intervalMs = calculateNoteInterval(duration);
     
@@ -269,6 +446,9 @@
     isPlaying = false;
     currentNoteIndex = 0;
     currentBeat = 0;
+    setActive(-1);
+    songTimers.forEach(clearTimeout);
+    songTimers = [];
     
     if (playbackTimeoutId) {
       clearTimeout(playbackTimeoutId);
@@ -316,6 +496,9 @@
           preferredMeasuresPerLine: 4
         }
       });
+      // A fresh score: find its notes again and restore the cursor.
+      collectNoteEls();
+      showActive(activeIndex, activeLeft);
     } catch (error) {
       console.error('Error rendering notation:', error);
     }
@@ -345,6 +528,7 @@
   $: patternPreview = (() => {
     if (!selectedDrill || !selectedKey || !selectedScale) return '';
     
+    if (selectedDrill.type === 'song') return '';
     const pattern = getDrillPattern(selectedDrill, selectedKey, selectedScale.intervals);
     
     // Chord progressions have a different structure
@@ -373,104 +557,148 @@
 </script>
 
 <div class="drill-notation">
-  <div class="notation-header">
-    <div class="controls">
-      <div class="select-wrapper">
-        <label for="category-select">Category:</label>
-        <select 
-          id="category-select" 
-          bind:value={selectedCategory}
-          disabled={!selectedKey || !selectedScale}
-        >
-          {#each categories as category}
-            <option value={category.id}>{category.name}</option>
+  <!-- One toolbar: what to play on the left, the metronome and transport on
+       the right. Only one of Listen / Practice runs at a time: the running
+       one turns into Stop and the other is disabled until it finishes. -->
+  <div class="toolbar">
+    <div class="pickers">
+      <span class="toolbar-label">drill</span>
+      <select
+        aria-label="Drill category"
+        id="category-select"
+        bind:value={selectedCategory}
+        disabled={!selectedKey || !selectedScale}
+      >
+        {#each categories as category}
+          <option value={category.id}>{category.name}</option>
+        {/each}
+      </select>
+      <select
+        aria-label="Drill"
+        id="drill-select"
+        class="drill-select"
+        bind:value={selectedDrill}
+        disabled={!selectedKey || !selectedScale}
+      >
+        {#if drillGroups}
+          {#each drillGroups as group}
+            <optgroup label={group.level}>
+              {#each group.drills as drill}
+                <option value={drill}>{drill.name}</option>
+              {/each}
+            </optgroup>
           {/each}
-        </select>
-      </div>
-      
-      <div class="select-wrapper">
-        <label for="drill-select">Drill:</label>
-        <select 
-          id="drill-select" 
-          bind:value={selectedDrill}
-          disabled={!selectedKey || !selectedScale}
-        >
+        {:else}
           {#each drills as drill}
             <option value={drill}>{drill.name}</option>
           {/each}
-        </select>
-      </div>
-      
-      <div class="view-options">
-        <label class="checkbox-label">
-          <input type="checkbox" bind:checked={showFullExercise} />
-          Full exercise
-        </label>
-        
-        {#if !showFullExercise}
-          <div class="bars-control">
-            <label for="bars-select">Bars:</label>
-            <select id="bars-select" bind:value={barsToShow}>
-              <option value={2}>2</option>
-              <option value={4}>4</option>
-              <option value={8}>8</option>
-              <option value={16}>16</option>
-            </select>
-          </div>
         {/if}
-      </div>
+      </select>
     </div>
-    
-    <div class="action-buttons">
-      <Button
-        onClick={togglePlayback}
-        variant={isPlaying ? "danger" : "default"}
-        icon={isPlaying ? StopIcon : MusicIcon}
-        disabled={!samplerLoaded || !selectedKey || !selectedScale}
+
+    <div class="transport">
+      <slot name="metronome" />
+      <button
+        type="button"
+        class="tbtn"
+        class:stop={isPlaying}
+        disabled={!samplerLoaded || !selectedKey || !selectedScale || practiceOn}
+        title={practiceOn
+          ? "Stop practising to listen"
+          : "Hear the drill played at the metronome tempo"}
+        on:click={togglePlayback}
       >
-        {isPlaying ? "Stop" : "Listen"}
-      </Button>
-      <Button
-        onClick={() => dispatch('toggle-practice')}
-        variant={isPracticing || isCountdown ? "danger" : "primary"}
-        icon={isPracticing || isCountdown ? StopIcon : PlayIcon}
-        disabled={!selectedKey || !selectedScale}
+        {isPlaying ? "■ stop" : "♪ listen"}
+      </button>
+      <button
+        type="button"
+        class="tbtn primary"
+        class:stop={practiceOn}
+        disabled={!selectedKey || !selectedScale || isPlaying}
+        title={isPlaying
+          ? "Stop listening to practise"
+          : "Start the metronome and follow the notes"}
+        on:click={() => dispatch("toggle-practice")}
       >
-        {isPracticing || isCountdown ? "Stop" : "Practice"}
-      </Button>
-      {#if isPlaying}
-        <span class="tempo-display">{playbackBpm} BPM</span>
-      {/if}
+        {practiceOn ? "■ stop" : "▶ practice"}
+      </button>
     </div>
   </div>
-  
-  {#if categoryInfo}
-    <p class="category-description">
-      {categoryInfo.description}{#if selectedCategory === "chord-progressions"}.
-        Chord progressions follow the key only, not the selected scale.{/if}
-    </p>
-  {/if}
 
   {#if !selectedKey || !selectedScale}
     <p class="no-selection">Select a key and scale to view drill notation</p>
   {:else}
-    <div class="pattern-preview">
-      {#if selectedDrill?.type === 'chord-progression'}
-        <div class="chord-progression-info">
-          <span class="label">Progression:</span>
-          <span class="numerals">{selectedDrill.numerals?.join(' – ') || ''}</span>
-          <span class="separator">|</span>
-          <span class="notes">{patternPreview}</span>
+    <dl class="about">
+      {#if isSong}
+        <div>
+          <dt>piece</dt>
+          <dd>
+            <span class="strong">{selectedDrill.name}</span>
+            <span class="dim">— {selectedDrill.composer}</span>
+          </dd>
         </div>
-        {#if selectedDrill.description}
-          <p class="drill-description">{selectedDrill.description}</p>
-        {/if}
+        <div>
+          <dt>level</dt>
+          <dd>
+            <span class="level">{selectedDrill.level}</span>
+            {selectedDrill.description}
+          </dd>
+        </div>
+        <div>
+          <dt>tempo</dt>
+          <dd>
+            {selectedDrill.meter} at {selectedDrill.bpm} bpm ({songBeatName} beat);
+            the metronome is set to match.
+          </dd>
+        </div>
+        <div>
+          <dt>covers</dt>
+          <dd>
+            {#if selectedDrill.complete}The complete piece.{:else}{selectedDrill.covers}{/if}
+          </dd>
+        </div>
+        <div>
+          <dt>key</dt>
+          <dd>
+            Written in {selectedDrill.tonic}
+            {selectedDrill.mode}{#if songTranspose !== 0}, shown here moved to
+              {selectedKey} (select {selectedDrill.tonic} for the original key){/if}.
+            Songs follow the key only, not the selected scale.
+          </dd>
+        </div>
+      {:else if selectedDrill?.type === "chord-progression"}
+        <div>
+          <dt>progression</dt>
+          <dd class="strong">{selectedDrill.numerals?.join(" – ") || ""}</dd>
+        </div>
+        <div>
+          <dt>chords</dt>
+          <dd class="strong">{patternPreview}</dd>
+        </div>
+        <div>
+          <dt>about</dt>
+          <dd>
+            {#if selectedDrill.description}{selectedDrill.description}{/if}
+            Chord progressions follow the key only, not the selected scale.
+          </dd>
+        </div>
       {:else}
-        <span class="label">Pattern in {selectedKey} {selectedScale.name}:</span>
-        <span class="notes">{patternPreview}</span>
+        <div>
+          <dt>pattern</dt>
+          <dd>
+            <span class="strong">{patternPreview}</span>
+            <span class="dim">in {selectedKey} {selectedScale.name}</span>
+          </dd>
+        </div>
+        {#if categoryInfo}
+          <div>
+            <dt>about</dt>
+            <dd class="dim">{categoryInfo.description}</dd>
+          </div>
+        {/if}
       {/if}
-    </div>
-    
+    </dl>
+
     <div class="notation-wrapper">
       <div bind:this={notationContainer} class="notation-display"></div>
     </div>
@@ -478,193 +706,184 @@
 </div>
 
 <style lang="scss">
-  .category-description {
-    color: var(--dim);
-    font-size: 12.5px;
-    margin: 0 0 12px;
+  .drill-notation {
+    min-width: 0;
   }
 
-  .drill-notation {
-    padding: 1.5rem;
-    background: color-mix(in srgb, var(--fg) 3%, transparent);
-    border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
-    border-radius: 4px;
-  }
-  
-  .notation-header {
+  // ── Toolbar ──────────────────────────────────────────────────────────
+  // Everything in it shares one height, border and type size, so it reads
+  // as a single strip. The right-hand group never wraps internally and the
+  // pickers shrink before it moves, so the buttons do not jump about.
+  .toolbar {
+    --h: 32px;
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    align-items: center;
+    gap: 10px 16px;
     flex-wrap: wrap;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
-  }
-  
-  .controls {
-    display: flex;
-    align-items: center;
-    gap: 1.5rem;
-    flex-wrap: wrap;
-  }
-  
-  .select-wrapper {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    
-    label {
-      font-size: 0.9rem;
-      color: color-mix(in srgb, var(--fg) 70%, transparent);
-    }
-    
-    select {
-      padding: 0.4rem 0.75rem;
-      background: color-mix(in srgb, var(--fg) 8%, transparent);
-      border: 1px solid color-mix(in srgb, var(--fg) 15%, transparent);
-      border-radius: 4px;
-      color: color-mix(in srgb, var(--fg) 90%, transparent);
-      font-size: 0.9rem;
-      cursor: pointer;
-      min-width: 150px;
-      
-      &:hover {
-        background: color-mix(in srgb, var(--fg) 12%, transparent);
-        border-color: color-mix(in srgb, var(--fg) 25%, transparent);
-      }
-      
-      &:focus {
-        outline: none;
-        border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-      }
-      
-      &:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-      
-      option {
-        background: var(--bg2);
-        color: color-mix(in srgb, var(--fg) 90%, transparent);
-      }
-    }
-  }
-  
-  .view-options {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-  }
-  
-  .checkbox-label {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.85rem;
-    color: color-mix(in srgb, var(--fg) 70%, transparent);
-    cursor: pointer;
-    
-    input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
-      accent-color: var(--accent);
-    }
-  }
-  
-  .bars-control {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    
-    label {
-      font-size: 0.85rem;
-      color: color-mix(in srgb, var(--fg) 70%, transparent);
-    }
-    
-    select {
-      padding: 0.3rem 0.5rem;
-      background: color-mix(in srgb, var(--fg) 8%, transparent);
-      border: 1px solid color-mix(in srgb, var(--fg) 15%, transparent);
-      border-radius: 4px;
-      color: color-mix(in srgb, var(--fg) 90%, transparent);
-      font-size: 0.85rem;
-      cursor: pointer;
-      
-      option {
-        background: var(--bg2);
-      }
-    }
-  }
-  
-  .action-buttons {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-  
-  .tempo-display {
-    font-size: 0.85rem;
-    color: color-mix(in srgb, var(--accent) 90%, transparent);
-    font-weight: 600;
-    padding: 0.25rem 0.5rem;
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    padding: 8px 10px;
+    border: 1px solid var(--border);
     border-radius: 4px;
+    background: var(--bg2);
   }
-  
-  .no-selection {
-    font-size: 0.9rem;
-    color: color-mix(in srgb, var(--fg) 50%, transparent);
-    font-style: italic;
-    margin: 0;
-    padding: 2rem;
-    text-align: center;
+  .pickers {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 320px;
   }
-  
-  .pattern-preview {
+  .toolbar-label {
+    color: var(--dim);
+    font-size: 12.5px;
+    margin-right: 2px;
+  }
+  select {
+    height: var(--h);
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg);
+    color: var(--fg);
+    font-size: 13px;
+    cursor: pointer;
+    min-width: 0;
+    max-width: 100%;
+    text-overflow: ellipsis;
+    &:hover {
+      border-color: var(--dim);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    option,
+    optgroup {
+      background: var(--bg2);
+      color: var(--fg);
+    }
+  }
+  .drill-select {
+    flex: 0 1 300px;
+  }
+  .transport {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    max-width: 100%;
+    // The metronome strip matches the buttons beside it.
+    :global(.metro) {
+      height: var(--h);
+    }
+  }
+  .tbtn {
+    height: var(--h);
+    // Fixed width: swapping the label for "stop" moves nothing.
+    width: 112px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: transparent;
+    color: var(--fg);
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+    &:hover:not(:disabled) {
+      color: var(--accent2);
+      background: var(--border);
+    }
+    &.primary {
+      color: var(--bg);
+      background: var(--accent);
+      border-color: var(--accent);
+      font-weight: 700;
+      &:hover:not(:disabled) {
+        color: var(--bg);
+        background: var(--accent2);
+        border-color: var(--accent2);
+      }
+    }
+    // Running: an outlined stop button, whichever of the two it is.
+    &.stop,
+    &.stop:hover:not(:disabled) {
+      color: var(--accent2);
+      background: transparent;
+      border-color: var(--accent2);
+      font-weight: 700;
+    }
+    &:disabled {
+      color: var(--dim);
+      background: transparent;
+      border-color: var(--border);
+      font-weight: 400;
+      cursor: not-allowed;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+
+  // ── About the drill ──────────────────────────────────────────────────
+  .about {
+    margin: 14px 0 14px;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-    padding: 0.75rem 1rem;
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
-    border-radius: 4px;
-    
-    .chord-progression-info {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      flex-wrap: wrap;
+    gap: 4px;
+    div {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 12px;
     }
-    
-    .label {
-      font-size: 0.85rem;
-      color: color-mix(in srgb, var(--fg) 60%, transparent);
+    dt {
+      color: var(--dim);
+      font-size: 12.5px;
+      padding-top: 1px;
     }
-    
-    .numerals {
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--accent2);
-    }
-    
-    .separator {
-      color: color-mix(in srgb, var(--fg) 30%, transparent);
-    }
-    
-    .notes {
-      font-family: 'SF Mono', 'Fira Code', monospace;
-      font-size: 0.95rem;
-      color: var(--accent);
-      letter-spacing: 0.5px;
-    }
-    
-    .drill-description {
-      font-size: 0.85rem;
-      color: color-mix(in srgb, var(--fg) 60%, transparent);
-      font-style: italic;
+    dd {
       margin: 0;
+      max-width: 88ch;
+      text-wrap: pretty;
     }
   }
-  
+  .strong {
+    color: var(--accent2);
+    font-weight: 700;
+    word-spacing: 0.25em;
+  }
+  .dim {
+    color: var(--dim);
+  }
+  .level {
+    border: 1px solid var(--border);
+    color: var(--accent2);
+    border-radius: 4px;
+    padding: 0 8px;
+    margin-right: 6px;
+    font-size: 12px;
+  }
+  .no-selection {
+    color: var(--dim);
+    margin: 14px 0;
+  }
+
+  @media (max-width: 720px) {
+    .about div {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+    .transport {
+      flex-wrap: wrap;
+    }
+    .tbtn {
+      flex: 1 1 100px;
+    }
+  }
+
   .notation-wrapper {
     // "Paper" in the theme's foreground colour, ink in its background colour,
     // so the score stays legible in every theme.
@@ -689,6 +908,23 @@
     
     :global(.abcjs-staff) {
       stroke: var(--bg);
+    }
+
+    // Note names under each note: small and faint, so they help without
+    // getting in the way of reading the score.
+    :global(.abcjs-annotation) {
+      fill: var(--bg);
+      opacity: 0.38;
+    }
+    // The note being played: a band behind it, and its name at full strength.
+    :global(.note-cursor) {
+      fill: var(--bg);
+      opacity: 0.2;
+    }
+    :global(.active-note .abcjs-annotation),
+    :global(.abcjs-annotation.active-note) {
+      opacity: 1;
+      font-weight: 700;
     }
   }
 </style>

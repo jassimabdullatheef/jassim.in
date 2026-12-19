@@ -44,6 +44,7 @@
     { numerator: 3, denominator: 4 },
     { numerator: 4, denominator: 4 },
     { numerator: 5, denominator: 4 },
+    { numerator: 3, denominator: 8 },
     { numerator: 6, denominator: 8 },
     { numerator: 7, denominator: 8 },
     { numerator: 9, denominator: 8 },

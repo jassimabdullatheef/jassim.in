@@ -139,66 +139,11 @@
 </script>
 
 <div class="chords">
-  <div class="in-scale">
-    <div class="panel-title">
-      // chords in {selectedKey}
-      {scale.name}
-    </div>
-    <p class="hint">
-      Chords built on each note of the scale, using only notes from the scale.
-      Click one to see and hear it.
-    </p>
-    <div class="rows">
-      {#each rows as r}
-        <div class="row" class:current={r.root === root}>
-          <span class="numeral">{r.numeral}</span>
-          <div class="row-chords">
-            {#each [r.triad, r.seventh].filter(Boolean) as t}
-              <button
-                type="button"
-                class="chord"
-                class:active={r.root === root && t.id === typeId}
-                aria-pressed={r.root === root && t.id === typeId}
-                title="{t.name} — {t.sound}"
-                on:click={() => show(r.root, t.id)}
-              >
-                {chordName(r.root, t)}
-              </button>
-            {/each}
-            {#each r.extras as t}
-              <button
-                type="button"
-                class="chord extra"
-                class:active={r.root === root && t.id === typeId}
-                aria-pressed={r.root === root && t.id === typeId}
-                title="{t.name} — {t.sound}"
-                on:click={() => show(r.root, t.id)}
-              >
-                {chordName(r.root, t)}
-              </button>
-            {/each}
-            {#if !r.triad && !r.seventh && !r.extras.length}
-              <span class="none">no standard chord on this note</span>
-            {/if}
-          </div>
-        </div>
-      {/each}
-    </div>
-  </div>
-
   <div class="detail">
-    <div class="detail-head">
-      <div>
-        <h3>{chordName(root, type)}</h3>
-        <div class="detail-sub">
-          <span>{type.name}</span>
-          {#if scaleRow && inScale}
-            <span>· {scaleRow.numeral} of {selectedKey} {scale.name}</span>
-          {:else if !inScale}
-            <span class="outside">· outside {selectedKey} {scale.name}</span>
-          {/if}
-        </div>
-      </div>
+    <!-- Same layout as the scale tab: instrument switch and play buttons on
+         one line, the instrument directly under it. -->
+    <div class="instrument-row">
+      <InstrumentSwitch bind:instrument />
       <div class="detail-actions">
         <button
           type="button"
@@ -215,16 +160,6 @@
           on:click={() => play(true)}>▶ arpeggio</button
         >
       </div>
-    </div>
-
-    <div class="instrument-row">
-      <InstrumentSwitch bind:instrument />
-      {#if instrument !== "keyboard"}
-        <span class="shape">
-          {#if voicing}shape <b>{shapeText}</b>{:else}no comfortable shape
-            found — all chord tones shown{/if}
-        </span>
-      {/if}
     </div>
 
     {#if instrument === "keyboard"}
@@ -245,6 +180,26 @@
         · x = muted · hollow dots are the same notes elsewhere on the neck
       </div>
     {/if}
+
+    <div class="detail-head">
+      <div>
+        <h3>{chordName(root, type)}</h3>
+        <div class="detail-sub">
+          <span>{type.name}</span>
+          {#if scaleRow && inScale}
+            <span>· {scaleRow.numeral} of {selectedKey} {scale.name}</span>
+          {:else if !inScale}
+            <span class="outside">· outside {selectedKey} {scale.name}</span>
+          {/if}
+        </div>
+      </div>
+      {#if instrument !== "keyboard"}
+        <span class="shape">
+          {#if voicing}shape <b>{shapeText}</b>{:else}no comfortable shape
+            found — all chord tones shown{/if}
+        </span>
+      {/if}
+    </div>
 
     <dl class="facts">
       <div>
@@ -308,12 +263,59 @@
       </p>
     </div>
   </div>
+
+  <div class="in-scale">
+    <div class="panel-title">
+      // chords in {selectedKey}
+      {scale.name}
+    </div>
+    <p class="hint">
+      Chords built on each note of the scale, using only notes from the scale.
+      Click one to see and hear it.
+    </p>
+    <div class="rows">
+      {#each rows as r}
+        <div class="row" class:current={r.root === root}>
+          <span class="numeral">{r.numeral}</span>
+          <div class="row-chords">
+            {#each [r.triad, r.seventh].filter(Boolean) as t}
+              <button
+                type="button"
+                class="chord"
+                class:active={r.root === root && t.id === typeId}
+                aria-pressed={r.root === root && t.id === typeId}
+                title="{t.name} — {t.sound}"
+                on:click={() => show(r.root, t.id)}
+              >
+                {chordName(r.root, t)}
+              </button>
+            {/each}
+            {#each r.extras as t}
+              <button
+                type="button"
+                class="chord extra"
+                class:active={r.root === root && t.id === typeId}
+                aria-pressed={r.root === root && t.id === typeId}
+                title="{t.name} — {t.sound}"
+                on:click={() => show(r.root, t.id)}
+              >
+                {chordName(r.root, t)}
+              </button>
+            {/each}
+            {#if !r.triad && !r.seventh && !r.extras.length}
+              <span class="none">no standard chord on this note</span>
+            {/if}
+          </div>
+        </div>
+      {/each}
+    </div>
+  </div>
 </div>
 
 <style lang="scss">
   .chords {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 580px);
+    grid-template-columns: minmax(0, 580px) minmax(0, 1fr);
     gap: 28px 40px;
     align-items: start;
   }
@@ -412,7 +414,7 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 10px;
-    margin-bottom: 12px;
+    margin-top: 14px;
   }
   h3 {
     font-size: 22px;
@@ -516,10 +518,6 @@
   @media (max-width: 1100px) {
     .chords {
       grid-template-columns: minmax(0, 1fr);
-    }
-    // On one column the chord being shown comes first.
-    .detail {
-      order: -1;
     }
   }
 </style>
