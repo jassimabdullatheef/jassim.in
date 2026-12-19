@@ -166,6 +166,8 @@
   };
   /** @type {import('./Metronome.svelte').default | null} */
   let metronomeComponent = null;
+  /** @type {import('./DrillNotation.svelte').default | null} */
+  let drillComponent = null;
   let metronomeIsPlaying = false;
   let metronomeIsCountdown = false;
 
@@ -173,6 +175,28 @@
   function handleMetronomeStateChange(event) {
     metronomeIsPlaying = event.detail.isPlaying;
     metronomeIsCountdown = event.detail.isCountdown;
+  }
+
+  // Choosing a song sets the metronome to that song's time signature and
+  // usual tempo (with the speed ramp off, so the tempo holds). Going back to
+  // an exercise restores whatever was set before.
+  /** @type {{ bpm: number, timeSignature: typeof timeSignature, speedProgression: typeof speedProgression } | null} */
+  let beforeSong = null;
+
+  /** @param {CustomEvent} event */
+  function handleDrillChange(event) {
+    const drill = event.detail.drill;
+    if (metronomeIsPlaying || metronomeIsCountdown) metronomeComponent?.toggle();
+    if (drill?.type === "song") {
+      if (!beforeSong) beforeSong = { bpm, timeSignature, speedProgression };
+      const [numerator, denominator] = drill.meter.split("/").map(Number);
+      timeSignature = { numerator, denominator };
+      bpm = drill.bpm;
+      speedProgression = { ...speedProgression, enabled: false };
+    } else if (beforeSong) {
+      ({ bpm, timeSignature, speedProgression } = beforeSong);
+      beforeSong = null;
+    }
   }
 
   /** @param {CustomEvent} event */
@@ -279,6 +303,7 @@
 
   <section class="view" hidden={view !== "drill"}>
     <DrillNotation
+      bind:this={drillComponent}
       {selectedKey}
       {selectedScale}
       {bpm}
@@ -289,9 +314,10 @@
       isPracticing={metronomeIsPlaying}
       isCountdown={metronomeIsCountdown}
       on:toggle-practice={() => metronomeComponent?.toggle()}
-    />
-    <div class="metronome-slot">
+      on:drill-change={handleDrillChange}
+    >
       <Metronome
+        slot="metronome"
         bind:this={metronomeComponent}
         {bpm}
         {timeSignature}
@@ -301,8 +327,9 @@
         showSettingsButton={true}
         onSettingsClick={() => (showDialog = true)}
         on:state-change={handleMetronomeStateChange}
+        on:beat={(e) => drillComponent?.practiceBeat(e.detail)}
       />
-    </div>
+    </DrillNotation>
   </section>
 
   <section class="view" hidden={view !== "progress"}>
@@ -440,9 +467,6 @@
     grid-template-columns: minmax(0, 580px) minmax(0, 1fr);
     gap: 28px 40px;
     align-items: start;
-  }
-  .metronome-slot {
-    margin-top: 16px;
   }
 
   @media (max-width: 1100px) {
