@@ -95,10 +95,10 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.75rem 1.25rem;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 12px;
-    color: rgba(255, 255, 255, 0.9);
+    background: color-mix(in srgb, var(--fg) 5%, transparent);
+    border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
+    border-radius: 4px;
+    color: color-mix(in srgb, var(--fg) 90%, transparent);
     font-size: 0.95rem;
     font-weight: 500;
     cursor: pointer;
@@ -119,19 +119,19 @@
       background: linear-gradient(
         90deg,
         transparent,
-        rgba(255, 255, 255, 0.1),
+        color-mix(in srgb, var(--fg) 10%, transparent),
         transparent
       );
       transition: left 0.5s ease;
     }
 
     &:hover:not(.disabled) {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.2);
+      background: color-mix(in srgb, var(--fg) 10%, transparent);
+      border-color: color-mix(in srgb, var(--fg) 20%, transparent);
       transform: translateY(-1px);
       box-shadow:
-        0 4px 12px rgba(0, 0, 0, 0.2),
-        inset 0 1px 0 rgba(255, 255, 255, 0.15);
+        0 4px 12px color-mix(in srgb, var(--bg) 20%, transparent),
+        inset 0 1px 0 color-mix(in srgb, var(--fg) 15%, transparent);
 
       &::before {
         left: 100%;
@@ -156,16 +156,16 @@
     }
 
     &.primary {
-      background: rgba(59, 130, 246, 0.2);
-      border-color: rgba(59, 130, 246, 0.4);
-      color: rgba(147, 197, 253, 1);
+      background: color-mix(in srgb, var(--accent) 20%, transparent);
+      border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+      color: var(--accent);
 
       &:hover:not(.disabled) {
-        background: rgba(59, 130, 246, 0.3);
-        border-color: rgba(59, 130, 246, 0.6);
+        background: color-mix(in srgb, var(--accent) 30%, transparent);
+        border-color: color-mix(in srgb, var(--accent) 60%, transparent);
         box-shadow:
-          0 4px 12px rgba(59, 130, 246, 0.3),
-          inset 0 1px 0 rgba(147, 197, 253, 0.2);
+          0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent),
+          inset 0 1px 0 color-mix(in srgb, var(--accent) 20%, transparent);
       }
     }
 

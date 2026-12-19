@@ -1,6 +1,6 @@
 // Import CSV file at build time using Vite's glob import
 // This ensures it's included in the production bundle
-const csvModules = import.meta.glob("/src/routes/\\(site\\)/library/books-db.csv", {
+const csvModules = import.meta.glob("/src/lib/content/library/books-db.csv", {
   eager: true,
   as: "raw",
 });
@@ -210,12 +210,12 @@ export async function loadLibraryData() {
   try {
     const coverMap = await loadBookCovers();
 
-    const csvPath = "/src/routes/(site)/library/books-db.csv";
+    const csvPath = "/src/lib/content/library/books-db.csv";
     const csvModule = csvModules[csvPath];
 
     if (!csvModule) {
       throw new Error(
-        "Could not load books-db.csv. Make sure the file exists at src/routes/(site)/library/books-db.csv"
+        "Could not load books-db.csv. Make sure the file exists at src/lib/content/library/books-db.csv"
       );
     }
 
