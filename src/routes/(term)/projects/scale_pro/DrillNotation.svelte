@@ -540,7 +540,7 @@
     },
     {
       icon: ["M22 9v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9"],
-      text: "Space starts and stops",
+      text: "Space starts and stops; R starts again from the top",
     },
     {
       icon: ["M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z", "M6 10h.01", "M10 10h.01", "M14 10h.01", "M18 10h.01", "M7 14h10"],
@@ -997,7 +997,7 @@
     }
     if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
     const key = event.key.toLowerCase();
-    if (key !== "f" && key !== "j") return;
+    if (key !== "f" && key !== "j" && key !== "r") return;
     const target = /** @type {HTMLElement} */ (event.target);
     if (
       target.tagName === "INPUT" ||
@@ -1006,6 +1006,12 @@
       target.isContentEditable
     )
       return;
+    if (key === "r") {
+      if (!visible) return;
+      event.preventDefault();
+      restart();
+      return;
+    }
     const hand = key === "f" ? "lh" : "rh";
     if (waitOn) {
       event.preventDefault();
@@ -1016,6 +1022,49 @@
         return;
       judge(hand, null);
     }
+  }
+
+  // ── Transport: restart, and play / stop from anywhere ────────────────
+  // Whichever of Listen and Practice ran last; play starts that one again.
+  /** @type {"listen" | "practice"} */
+  let lastMode = "listen";
+  $: if (isPlaying) lastMode = "listen";
+  $: if (practiceOn) lastMode = "practice";
+
+  function startLast() {
+    if (!score) return;
+    if (lastMode === "listen") startPlayback();
+    else togglePractice();
+  }
+
+  function stopAll() {
+    if (isPlaying) stopPlayback();
+    if (waitOn) stopWait();
+    if (isPracticing || isCountdown) dispatch("toggle-practice");
+  }
+
+  /** Play / pause: stop what is running, or start the last mode. */
+  function transportToggle() {
+    if (isPlaying || practiceOn) stopAll();
+    else startLast();
+  }
+
+  /** R: start what is running again from the top (or start the last mode). */
+  function restart() {
+    if (isPlaying) {
+      stopPlayback();
+      startPlayback();
+    } else if (waitOn) {
+      stopWait();
+      startWait();
+    } else if (isPracticing || isCountdown) {
+      clearPractice();
+      beatInPass = 0;
+      setActive(-1);
+      // Stop the metronome and start it again, count-in and all.
+      dispatch("toggle-practice");
+      dispatch("toggle-practice");
+    } else startLast();
   }
 
   // ── MIDI keyboard ────────────────────────────────────────────────────
@@ -1052,9 +1101,78 @@
     midiState = "on";
   }
 
+  // Transport buttons. MIDI Start / Continue toggle and Stop stops on any
+  // keyboard; buttons that send something else (a controller change, say)
+  // can be taught under options.
+  /** @typedef {"play" | "stop" | "restart"} TransportAction */
+  /** @type {Partial<Record<TransportAction, string>>} */
+  let midiButtons = {};
+  try {
+    midiButtons = JSON.parse(localStorage.getItem("scale-pro-midi-buttons") || "{}") || {};
+  } catch {}
+  /** @type {TransportAction[]} */
+  const TRANSPORT = ["play", "stop", "restart"];
+  /** The button being taught, waiting for its press. @type {TransportAction | null} */
+  let learning = null;
+
+  /** A press on a teachable button, as a key, or null for anything else.
+   * @param {Uint8Array} data */
+  function buttonKey(data) {
+    const [status, d1, d2] = data;
+    const command = status & 0xf0;
+    // Presses only: a controller going up, a note going down, a program.
+    if (command === 0xb0 && d2 > 0) return `${status}:${d1}`;
+    if (command === 0x90 && d2 > 0) return `${status}:${d1}`;
+    if (command === 0xc0) return `${status}:${d1}`;
+    return null;
+  }
+
+  /** @param {TransportAction} action */
+  function runTransport(action) {
+    if (!visible) return;
+    if (action === "play") transportToggle();
+    else if (action === "stop") stopAll();
+    else restart();
+  }
+
+  /** @param {TransportAction} action */
+  function learnButton(action) {
+    learning = learning === action ? null : action;
+  }
+
+  function forgetButtons() {
+    midiButtons = {};
+    learning = null;
+    try {
+      localStorage.removeItem("scale-pro-midi-buttons");
+    } catch {}
+  }
+
   /** @param {{ data: Uint8Array }} message */
   function onMidi(message) {
     const [status, note, velocity] = message.data;
+    // System real-time: Start, Continue, Stop. (Clock and sensing ignored.)
+    if (status === 0xfa || status === 0xfb) return runTransport("play");
+    if (status === 0xfc) return runTransport("stop");
+    if (status >= 0xf0) return;
+    const key = buttonKey(message.data);
+    if (learning) {
+      if (!key) return;
+      const action = learning;
+      // One button, one job.
+      for (const a of TRANSPORT)
+        if (midiButtons[a] === key) delete midiButtons[a];
+      midiButtons = { ...midiButtons, [action]: key };
+      learning = null;
+      try {
+        localStorage.setItem("scale-pro-midi-buttons", JSON.stringify(midiButtons));
+      } catch {}
+      return;
+    }
+    if (key) {
+      const hit = TRANSPORT.find((a) => midiButtons[a] === key);
+      if (hit) return runTransport(hit);
+    }
     const command = status & 0xf0;
     if (command === 0x90 && velocity > 0) midiNoteOn(note, velocity);
     else if (command === 0x80 || command === 0x90) midiNoteOff(note);
@@ -1615,6 +1733,37 @@
                 <span>keyboard sound</span>
                 <input type="checkbox" bind:checked={monitor} />
               </label>
+              <div
+                class="row"
+                title="Start / Stop buttons work as they are. If a button does nothing, click its name here, then press it on the keyboard."
+              >
+                <span>buttons</span>
+                <span class="learn">
+                  {#each TRANSPORT as action}
+                    <button
+                      type="button"
+                      class="chip"
+                      class:on={!!midiButtons[action] && learning !== action}
+                      class:learning={learning === action}
+                      title={learning === action
+                        ? "Press the button on your keyboard (click to cancel)"
+                        : midiButtons[action]
+                          ? `Set — click to set ${action} again`
+                          : `Click, then press your keyboard's ${action} button`}
+                      on:click={() => learnButton(action)}
+                      >{learning === action ? "press…" : action}</button
+                    >
+                  {/each}
+                  {#if Object.keys(midiButtons).length}
+                    <button
+                      type="button"
+                      class="chip close"
+                      title="Forget the buttons set here"
+                      on:click={forgetButtons}>×</button
+                    >
+                  {/if}
+                </span>
+              </div>
             {/if}
           </div>
         {/if}
@@ -2135,6 +2284,18 @@
       padding: 0 8px;
       font-size: 15px;
       line-height: 1;
+    }
+  }
+  .learn {
+    display: inline-flex;
+    gap: 4px;
+    .chip {
+      padding: 0 8px;
+    }
+    .chip.learning {
+      color: var(--accent);
+      border-color: var(--accent);
+      border-style: dashed;
     }
   }
   .midi-on {
