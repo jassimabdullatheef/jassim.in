@@ -11,6 +11,7 @@
   } from "$lib/utils/themes.js";
   import jassimImage from "$lib/images/jassim.jpg";
   import FloatingWindow from "$lib/components/FloatingWindow.svelte";
+  import { activePane, dockInsets } from "$lib/utils/panes.js";
   import { lazyLoad } from "$lib/utils/lazyload.js";
   import { arrowNav } from "$lib/utils/arrowNav.js";
 
@@ -215,6 +216,10 @@
   let photoWin = { x: 140, y: 90, width: 640, height: 480 };
   let musicWin = { x: 180, y: 110, width: 420, height: 340 };
   let musicPlayerOpen = false;
+  // Project apps run in their own window, sized to use most of the screen.
+  let appWin = { x: 8, y: 48, width: 1280, height: 860 };
+  let appWinMax = false;
+  let appWinFor = null;
 
   function loadMoreBooks(idx, total) {
     const cur = libraryShown[idx] ?? LIBRARY_PAGE_SIZE;
@@ -686,7 +691,7 @@
     if (history[0]?.tMusic) openMusicPlayer();
     // Focus the prompt without scrolling: a deep link should open at the top
     // of its content, not at the input line below it.
-    if (!booting && inputEl) inputEl.focus({ preventScroll: true });
+    if (!booting && inputEl && !liveApp) inputEl.focus({ preventScroll: true });
 
     const keyHandler = () => {
       if (booting) finishBoot();
@@ -771,6 +776,19 @@
     (found, e, i) => (e.tApp && e.app.href === livePath ? i : found),
     -1,
   );
+
+  $: liveApp = liveAppIdx >= 0 ? history[liveAppIdx].app : null;
+  // A newly launched app gets a fresh window: as large as the screen allows,
+  // and filling it outright on a phone. The prompt gives up the keyboard so
+  // the app's own shortcuts work straight away.
+  $: if (browser && (liveApp?.href ?? null) !== appWinFor) {
+    appWinFor = liveApp?.href ?? null;
+    if (liveApp) {
+      appWin = fitWindow(1280, 860);
+      appWinMax = window.innerWidth < 720;
+      setTimeout(() => inputEl?.blur(), 0);
+    }
+  }
 
   $: displayEntries = (() => {
     const active = activeIdx == null ? history.length - 1 : activeIdx;
@@ -902,7 +920,7 @@
       tag !== "INPUT" &&
       !e.target.closest("[data-cmd]") &&
       !e.target.closest("img") &&
-      !e.target.closest(".app-frame")
+      !e.target.closest(".fwin")
     ) {
       if (inputEl) inputEl.focus({ preventScroll: true });
     }
@@ -1013,8 +1031,14 @@
 
 <div
   class="term"
+  class:inactive={$activePane !== "term"}
+  style="padding-right:{$dockInsets.right}px; padding-bottom:{$dockInsets.bottom}px;"
   role="presentation"
   on:click={onRootClick}
+  on:pointerdown={() => activePane.set("term")}
+  on:focusin={(e) => {
+    if (!e.target.closest(".fwin")) activePane.set("term");
+  }}
   on:contextmenu={onCtx}
 >
   <!-- title bar -->
@@ -1222,8 +1246,8 @@
             </div>
             <div class="para app-desc">{entry.app.desc}</div>
             {#if entry.idx === liveAppIdx}
-              <div class="app-frame">
-                <slot />
+              <div class="dim-small" style="margin-top: 8px;">
+                [running in its own window] — close the window to exit
               </div>
             {:else}
               <div class="dim-small" style="margin-top: 8px;">
@@ -1589,9 +1613,30 @@
     </div>
   {/if}
 
+  <!-- project app window -->
+  {#if liveApp}
+    <FloatingWindow
+      id="app"
+      title="./{liveApp.key}"
+      bind:x={appWin.x}
+      bind:y={appWin.y}
+      bind:width={appWin.width}
+      bind:height={appWin.height}
+      bind:maximized={appWinMax}
+      minWidth={320}
+      minHeight={240}
+      on:close={() => run("projects")}
+    >
+      <div class="app-frame">
+        <slot />
+      </div>
+    </FloatingWindow>
+  {/if}
+
   <!-- photo viewer window -->
   {#if photoViewer}
     <FloatingWindow
+      id="photo"
       title={photoViewer.label}
       bind:x={photoWin.x}
       bind:y={photoWin.y}
@@ -1627,6 +1672,7 @@
   <!-- book metadata window -->
   {#if bookViewer}
     <FloatingWindow
+      id="book"
       title={bookViewer.title}
       bind:x={bookWin.x}
       bind:y={bookWin.y}
@@ -1674,6 +1720,7 @@
   <!-- music player window -->
   {#if musicPlayerOpen}
     <FloatingWindow
+      id="music"
       title="stream --source soundcloud"
       bind:x={musicWin.x}
       bind:y={musicWin.y}
@@ -1714,7 +1761,7 @@
 </div>
 
 <!-- Section routes are URL markers only (the terminal above renders their
-     content); project apps are slotted into their entry instead. -->
+     content); project apps are slotted into their own window instead. -->
 {#if liveAppIdx < 0}
   <slot />
 {/if}
@@ -1727,6 +1774,7 @@
 
   .term {
     height: 100vh;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     background: var(--bg, #070c08);
@@ -1737,6 +1785,17 @@
     overflow: hidden;
     position: relative;
     color-scheme: dark;
+  }
+  // When a window has focus the terminal recedes a little.
+  .term > .titlebar,
+  .term > .menubar,
+  .term > .scroll {
+    transition: filter 0.15s ease;
+  }
+  .term.inactive > .titlebar,
+  .term.inactive > .menubar,
+  .term.inactive > .scroll {
+    filter: brightness(0.78);
   }
   :global(:root[data-term="solar-light"]) .term {
     color-scheme: light;
@@ -1806,8 +1865,10 @@
     margin-bottom: 16px;
   }
   .app-frame {
-    border-top: 1px dashed var(--border, #1b2e20);
-    padding-top: 18px;
+    padding: 16px 18px 24px;
+    min-height: 100%;
+    background: var(--bg, #070c08);
+    color: var(--fg, #9fe8b2);
   }
   // Base layer for the project apps. Wrapped in :where() so it carries no
   // specificity and each app's own scoped styles always win.
