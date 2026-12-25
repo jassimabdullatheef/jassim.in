@@ -146,6 +146,40 @@
   let build = "off";
   // While practising one hand, the app plays the other.
   let accompany = false;
+  // Practice with the metronome: the app plays your part too, softly, as a
+  // guide to play along with.
+  let playAlong = false;
+  // Listen with the metronome clicking. Kept apart for exercises (on by
+  // default) and songs (off by default), since songs usually sound better
+  // without it.
+  let clickExercises = true;
+  let clickSongs = false;
+  try {
+    playAlong = localStorage.getItem("scale-pro-play-along") === "1";
+    const ce = localStorage.getItem("scale-pro-listen-click");
+    const cs = localStorage.getItem("scale-pro-listen-click-songs");
+    if (ce !== null) clickExercises = ce === "1";
+    if (cs !== null) clickSongs = cs === "1";
+  } catch {}
+  $: listenClick = isSong ? clickSongs : clickExercises;
+  /** @param {boolean} on */
+  function setListenClick(on) {
+    if (isSong) clickSongs = on;
+    else clickExercises = on;
+    try {
+      localStorage.setItem(
+        isSong ? "scale-pro-listen-click-songs" : "scale-pro-listen-click",
+        on ? "1" : "0",
+      );
+    } catch {}
+  }
+  /** @param {boolean} on */
+  function setPlayAlong(on) {
+    playAlong = on;
+    try {
+      localStorage.setItem("scale-pro-play-along", on ? "1" : "0");
+    } catch {}
+  }
   // Dotted rhythms, for eighth-note exercises.
   let rhythm = "straight";
   let showNames = true;
@@ -543,12 +577,13 @@
   /**
    * @param {{ rest: boolean, len: number, notes: Array<{ name: string, octave: number }> } | undefined} event
    * @param {number} beatMs
+   * @param {number} [velocity]
    */
-  function sound(event, beatMs) {
+  function sound(event, beatMs, velocity = 0.7) {
     if (!event || event.rest || !samplerLoaded) return;
     pianoSampler.playChord(
       event.notes.map((n) => ({ note: n.name, octave: n.octave })),
-      0.7,
+      velocity,
       Math.max(0.08, ((event.len * beatMs) / 1000) * 0.92),
     );
   }
@@ -559,6 +594,14 @@
     if (!score) return;
     if (hands === "left") sound(score.rightHand[step.rh ?? -1], beatMs);
     else if (hands === "right") sound(score.leftHand[step.lh ?? -1], beatMs);
+  }
+
+  /** Sound the hand(s) the player is playing, softly, to play along with.
+   * @param {{ rh?: number, lh?: number }} step @param {number} beatMs */
+  function soundMine(step, beatMs) {
+    if (!score) return;
+    if (hands !== "left") sound(score.rightHand[step.rh ?? -1], beatMs, 0.45);
+    if (hands !== "right") sound(score.leftHand[step.lh ?? -1], beatMs, 0.45);
   }
 
   // ── Scoring ──────────────────────────────────────────────────────────
@@ -769,6 +812,7 @@
       expectStep(step, now + delay, beatMs);
       const go = () => {
         setActive(step.rh ?? activeIndex, step.lh ?? activeLeft);
+        if (playAlong) soundMine(step, beatMs);
         if (accompany) soundOther(step, beatMs);
       };
       if (delay < 1) go();
@@ -1188,11 +1232,10 @@
         if (hands !== "right") sound(sc.leftHand[step.lh ?? -1], beatMs);
       });
     }
-    // Exercises are heard against the click; songs are left to sing.
-    if (!isSong) {
-      for (let b = Math.ceil(win.start - EPS); b < win.end - EPS; b++)
-        at(b, () => playMetronomeBeat(isDownbeat(b)));
-    }
+    // The click is checked as each beat comes, so it can be switched on or
+    // off mid-pass.
+    for (let b = Math.ceil(win.start - EPS); b < win.end - EPS; b++)
+      at(b, () => listenClick && playMetronomeBeat(isDownbeat(b)));
     at(win.end, () => {
       if (loopOn && isPlaying) {
         if (win.full) ladderStep++;
@@ -1489,6 +1532,33 @@
                 </select>
               </label>
             {/if}
+            <label
+              class="row"
+              title={isSong
+                ? "Hear the metronome click while a song plays"
+                : "Hear the metronome click while an exercise plays"}
+            >
+              <span>click when listening</span>
+              <input
+                type="checkbox"
+                checked={listenClick}
+                on:change={(e) => setListenClick(e.currentTarget.checked)}
+              />
+            </label>
+            <label
+              class="row"
+              title={inputMode === "wait"
+                ? "Only when practising with the metronome"
+                : "The app plays your part softly while you practise, to play along with"}
+            >
+              <span>play along</span>
+              <input
+                type="checkbox"
+                checked={playAlong}
+                disabled={inputMode === "wait"}
+                on:change={(e) => setPlayAlong(e.currentTarget.checked)}
+              />
+            </label>
             <label
               class="row"
               title={hands === "both"
