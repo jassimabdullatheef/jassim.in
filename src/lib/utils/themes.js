@@ -1,6 +1,19 @@
 // Terminal colour themes. Single source of truth for the terminal and the
 // project apps that run inside it.
 export const THEMES = {
+  // Neutral modern dark terminal: near-black background, white text, a
+  // single cool-blue accent.
+  modern: {
+    bg: "#0b0b0d",
+    bg2: "#141417",
+    fg: "#ececef",
+    dim: "#7d7d86",
+    accent: "#6cb6ff",
+    accent2: "#ffffff",
+    border: "#26262b",
+    link: "#8ab4f8",
+    swatch: "#ececef",
+  },
   green: {
     bg: "#070c08",
     bg2: "#0c130d",
@@ -69,7 +82,7 @@ export const THEMES = {
   },
 };
 
-export const DEFAULT_THEME = "green";
+export const DEFAULT_THEME = "modern";
 export const THEME_STORAGE_KEY = "jsm_theme";
 
 const VARS = ["bg", "bg2", "fg", "dim", "accent", "accent2", "border", "link"];

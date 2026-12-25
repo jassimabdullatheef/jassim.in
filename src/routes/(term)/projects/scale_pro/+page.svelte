@@ -162,12 +162,25 @@
     finalBpm: 200,
     increment: 10,
     barsPerSpeed: 4,
+    // "bars": step up every barsPerSpeed bars. "pass": after each pass of
+    // the drill (or of the bars selected in it).
+    stepOn: "bars",
     endBehavior: "continue",
   };
   /** @type {import('./Metronome.svelte').default | null} */
   let metronomeComponent = null;
   /** @type {import('./DrillNotation.svelte').default | null} */
   let drillComponent = null;
+  // When the speed ramp is set to step "after each pass", the drill tells
+  // the metronome when a pass is over instead of it counting bars.
+  $: ladderSpec =
+    speedProgression.enabled && speedProgression.stepOn === "pass"
+      ? {
+          start: speedProgression.startBpm,
+          final: speedProgression.finalBpm,
+          step: speedProgression.increment,
+        }
+      : null;
   let metronomeIsPlaying = false;
   let metronomeIsCountdown = false;
 
@@ -178,8 +191,9 @@
   }
 
   // Choosing a song sets the metronome to that song's time signature and
-  // usual tempo (with the speed ramp off, so the tempo holds). Going back to
-  // an exercise restores whatever was set before.
+  // usual tempo. A bar-counting speed ramp is switched off so the tempo
+  // holds; a per-pass ramp is kept and re-aimed to finish at the song's
+  // tempo. Going back to an exercise restores whatever was set before.
   /** @type {{ bpm: number, timeSignature: typeof timeSignature, speedProgression: typeof speedProgression } | null} */
   let beforeSong = null;
 
@@ -192,7 +206,19 @@
       const [numerator, denominator] = drill.meter.split("/").map(Number);
       timeSignature = { numerator, denominator };
       bpm = drill.bpm;
-      speedProgression = { ...speedProgression, enabled: false };
+      const perPass =
+        beforeSong.speedProgression.enabled &&
+        beforeSong.speedProgression.stepOn === "pass";
+      const step = Math.max(1, speedProgression.increment);
+      const steps = Math.max(1, Math.round((drill.bpm * 0.4) / step));
+      speedProgression = perPass
+        ? {
+            ...speedProgression,
+            enabled: true,
+            finalBpm: drill.bpm,
+            startBpm: Math.max(30, drill.bpm - steps * step),
+          }
+        : { ...speedProgression, enabled: false };
     } else if (beforeSong) {
       ({ bpm, timeSignature, speedProgression } = beforeSong);
       beforeSong = null;
@@ -307,12 +333,13 @@
       {selectedKey}
       {selectedScale}
       {bpm}
-      {timeSignature}
       {speedProgression}
       {soundType}
       visible={view === "drill"}
       isPracticing={metronomeIsPlaying}
       isCountdown={metronomeIsCountdown}
+      {ladderSpec}
+      stepTempo={() => metronomeComponent?.stepSpeed() ?? null}
       on:toggle-practice={() => metronomeComponent?.toggle()}
       on:drill-change={handleDrillChange}
     >
@@ -326,6 +353,7 @@
         {speedProgression}
         showSettingsButton={true}
         onSettingsClick={() => (showDialog = true)}
+        interceptSpace={() => drillComponent?.handleSpace() ?? false}
         on:state-change={handleMetronomeStateChange}
         on:beat={(e) => drillComponent?.practiceBeat(e.detail)}
       />

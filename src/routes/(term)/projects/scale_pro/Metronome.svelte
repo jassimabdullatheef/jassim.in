@@ -14,10 +14,22 @@
     finalBpm: 120,
     increment: 10,
     barsPerSpeed: 4,
+    stepOn: "bars",
     endBehavior: "continue",
   };
+  // A ramp set to step "after each pass" does not count bars: it moves up
+  // only when asked to (stepSpeed), by whatever is tracking the passes.
+  $: perPass = speedProgression.enabled && speedProgression.stepOn === "pass";
+  $: prog = perPass
+    ? { ...speedProgression, barsPerSpeed: Infinity }
+    : speedProgression;
+  // The tempo to return to once a ramp stops.
+  let restBpm = bpm;
   export let showSettingsButton = true;
   export let onSettingsClick = () => {};
+  // Lets the page claim the spacebar first (e.g. to stop Listen). Return
+  // true to keep the metronome from toggling.
+  export let interceptSpace = () => false;
 
   let isPlaying = false;
   let isCountdown = false;
@@ -71,6 +83,7 @@
           return;
         }
         event.preventDefault();
+        if (interceptSpace()) return;
         toggleMetronome();
       }
     };
@@ -139,12 +152,12 @@
   }
 
   function calculateSpeedSteps() {
-    if (!speedProgression.enabled) return [];
+    if (!prog.enabled) return [];
 
     const steps = [];
-    const start = speedProgression.startBpm;
-    const end = speedProgression.finalBpm;
-    const increment = speedProgression.increment;
+    const start = prog.startBpm;
+    const end = prog.finalBpm;
+    const increment = prog.increment;
 
     if (start <= end) {
       for (let bpm = start; bpm <= end; bpm += increment) {
@@ -160,7 +173,7 @@
   }
 
   function getCurrentBpm() {
-    if (!speedProgression.enabled) {
+    if (!prog.enabled) {
       return bpm;
     }
 
@@ -172,7 +185,7 @@
   }
 
   function getNextBpm() {
-    if (!speedProgression.enabled) {
+    if (!prog.enabled) {
       return null;
     }
 
@@ -191,9 +204,9 @@
         return steps[currentSpeedIndex + 1];
       } else {
         // At end, check behavior
-        if (speedProgression.endBehavior === "loop") {
+        if (prog.endBehavior === "loop") {
           return steps[0];
-        } else if (speedProgression.endBehavior === "reverse") {
+        } else if (prog.endBehavior === "reverse") {
           return steps[steps.length - 2] || null;
         }
       }
@@ -203,7 +216,7 @@
   }
 
   function updateSpeedProgression() {
-    if (!speedProgression.enabled) return;
+    if (!prog.enabled) return;
 
     const steps = calculateSpeedSteps();
     if (steps.length === 0) return;
@@ -235,13 +248,13 @@
     }
 
     barsUntilNextChange =
-      speedProgression.barsPerSpeed -
-      (barCount % speedProgression.barsPerSpeed);
+      prog.barsPerSpeed -
+      (barCount % prog.barsPerSpeed);
     nextBpm = getNextBpm();
   }
 
   function handleBarComplete() {
-    if (!speedProgression.enabled) {
+    if (!prog.enabled) {
       return;
     }
 
@@ -249,7 +262,19 @@
     barsUntilNextChange--;
     barsAtCurrentSpeed++;
 
-    if (barsUntilNextChange <= 0) {
+    if (barsUntilNextChange <= 0) advanceSpeed();
+  }
+
+  /** Move the ramp up a step now. Returns the tempo in force afterwards.
+   * @returns {number | null} */
+  export function stepSpeed() {
+    if (!prog.enabled || !isPlaying) return null;
+    advanceSpeed();
+    return isPlaying ? bpm : null;
+  }
+
+  function advanceSpeed() {
+    {
       const steps = calculateSpeedSteps();
       if (steps.length === 0) return;
 
@@ -268,14 +293,14 @@
           currentSpeedIndex++;
         } else {
           // Reached final speed
-          if (speedProgression.endBehavior === "stop") {
+          if (prog.endBehavior === "stop") {
             stopMetronome();
             return;
-          } else if (speedProgression.endBehavior === "loop") {
+          } else if (prog.endBehavior === "loop") {
             currentSpeedIndex = 0;
             barCount = 0;
             barsAtCurrentSpeed = 0;
-          } else if (speedProgression.endBehavior === "reverse") {
+          } else if (prog.endBehavior === "reverse") {
             isReversing = true;
             currentSpeedIndex = steps.length - 2;
           }
@@ -298,8 +323,8 @@
     countdownBeatCount = 0;
 
     // Use starting BPM from progressive settings if enabled, otherwise use regular BPM
-    const countdownBpm = speedProgression.enabled
-      ? speedProgression.startBpm
+    const countdownBpm = prog.enabled
+      ? prog.startBpm
       : bpm;
     const interval = (60 / countdownBpm) * 1000; // Convert BPM to milliseconds
 
@@ -330,13 +355,14 @@
   function startMetronome() {
     if (isPlaying) return;
 
-    if (speedProgression.enabled) {
+    if (prog.enabled) {
+      restBpm = bpm;
       barCount = 0;
       currentSpeedIndex = 0;
       isReversing = false;
       barsAtCurrentSpeed = 0;
-      bpm = speedProgression.startBpm;
-      barsUntilNextChange = speedProgression.barsPerSpeed;
+      bpm = prog.startBpm;
+      barsUntilNextChange = prog.barsPerSpeed;
       nextBpm = getNextBpm() ?? null;
     } else {
       nextBpm = null;
@@ -364,6 +390,7 @@
   }
 
   function stopMetronome() {
+    const wasPlaying = isPlaying;
     isPlaying = false;
     isCountdown = false;
     if (intervalId) {
@@ -375,8 +402,9 @@
     barsAtCurrentSpeed = 0;
     countdownBarCount = 0;
     countdownBeatCount = 0;
-    if (speedProgression.enabled) {
-      barsUntilNextChange = speedProgression.barsPerSpeed;
+    if (prog.enabled) {
+      if (wasPlaying) bpm = restBpm;
+      barsUntilNextChange = prog.barsPerSpeed;
       nextBpm = getNextBpm() ?? null;
     } else {
       nextBpm = null;
@@ -393,7 +421,7 @@
 
   // Update when props change
   $: {
-    if (speedProgression.enabled && isPlaying) {
+    if (prog.enabled && isPlaying) {
       updateSpeedProgression();
     }
   }
@@ -417,15 +445,15 @@
     {/each}
   </span>
   <span class="bpm"
-    ><b>{speedProgression.enabled ? getCurrentBpm() : bpm}</b> bpm</span
+    ><b>{prog.enabled ? getCurrentBpm() : bpm}</b> bpm</span
   >
   <span class="sig">{timeSignature.numerator}/{timeSignature.denominator}</span>
   {#if isCountdown}
     <span class="note">count-in {countdownBarCount + 1}/{countdown.bars}</span>
-  {:else if speedProgression.enabled}
+  {:else if prog.enabled}
     <span class="note" title="Speed ramp">
-      {#if nextBpm !== null && barsUntilNextChange > 0}→ {nextBpm} ·
-      {/if}bar {barsAtCurrentSpeed + 1}/{speedProgression.barsPerSpeed}
+      {#if nextBpm !== null && barsUntilNextChange > 0 && (!isPlaying || nextBpm !== bpm)}→ {nextBpm} ·
+      {/if}{#if perPass}per pass{:else}bar {barsAtCurrentSpeed + 1}/{prog.barsPerSpeed}{/if}
     </span>
   {/if}
   {#if showSettingsButton}

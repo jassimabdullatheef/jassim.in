@@ -12,6 +12,7 @@
     finalBpm: 120,
     increment: 10,
     barsPerSpeed: 4,
+    stepOn: "bars", // 'bars' (every barsPerSpeed bars) or 'pass' (each pass of the drill)
     endBehavior: "continue", // 'continue', 'stop', 'loop', 'reverse'
   };
 
@@ -276,16 +277,30 @@
               </div>
 
               <div class="speed-progression-row">
-                <label for="bars-per-speed">Bars per Speed</label>
-                <input
-                  type="number"
-                  id="bars-per-speed"
-                  min="1"
-                  max="32"
-                  bind:value={localSpeedProgression.barsPerSpeed}
-                  class="speed-input"
-                />
+                <label for="step-on">Step Up</label>
+                <select
+                  id="step-on"
+                  bind:value={localSpeedProgression.stepOn}
+                  class="end-behavior-select"
+                >
+                  <option value="bars">Every Few Bars</option>
+                  <option value="pass">After Each Pass of the Drill</option>
+                </select>
               </div>
+
+              {#if localSpeedProgression.stepOn !== "pass"}
+                <div class="speed-progression-row">
+                  <label for="bars-per-speed">Bars per Speed</label>
+                  <input
+                    type="number"
+                    id="bars-per-speed"
+                    min="1"
+                    max="32"
+                    bind:value={localSpeedProgression.barsPerSpeed}
+                    class="speed-input"
+                  />
+                </div>
+              {/if}
 
               <div class="speed-progression-row">
                 <label for="end-behavior">After Final Speed</label>
